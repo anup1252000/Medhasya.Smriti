@@ -1,5 +1,6 @@
 namespace Medhasya.Smriti.Api;
 
+//Ganesh
 public class WeatherForecast
 {
     public DateOnly Date { get; set; }
