@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Medhasya.Smriti.Domain\Medhasya.Smriti.Domain.csproj" />
+  </ItemGroup>
+
 </Project>

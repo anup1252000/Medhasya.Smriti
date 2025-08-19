@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Medhasya.Smriti.Application\Medhasya.Smriti.Application.csproj" />
     <ProjectReference Include="..\Medhasya.Smriti.ServiceDefaults\Medhasya.Smriti.ServiceDefaults.csproj" />
   </ItemGroup>
 
