@@ -3,9 +3,11 @@ using Microsoft.Identity.Web;
 using MediatR;
 using Medhasya.Smriti.Application.Users.Queries;
 using Medhasya.Smriti.Infrastructure.Persistence; // <-- Add this
-using MessagePack.AspNetCoreMvcFormatter; // <-- Add this
 using System.Reflection;
 using Medhasya.Smriti.Api.Swagger;
+using Microsoft.AspNetCore.Mvc;
+using Medhasya.Smriti.Api; // <-- Add this for filter
+using Medhasya.Smriti.Api.Formatters; // <-- Add this for custom formatter
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,8 +22,10 @@ builder.Services.AddPersistenceServices(builder.Configuration);
 
 builder.Services.AddControllers(options =>
 {
-    options.OutputFormatters.Insert(0, new MessagePackOutputFormatter());
-    options.InputFormatters.Insert(0, new MessagePackInputFormatter());
+    // Insert SafeMessagePackOutputFormatter instead of default
+    options.OutputFormatters.Insert(0, new SafeMessagePackOutputFormatter());
+    options.InputFormatters.Insert(0, new MessagePack.AspNetCoreMvcFormatter.MessagePackInputFormatter());
+    options.Filters.Add(new ForceProblemDetailsJsonContentTypeFilter());
 });
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();

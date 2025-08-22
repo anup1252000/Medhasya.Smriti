@@ -12,7 +12,6 @@ namespace Medhasya.Smriti.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json", "application/x-msgpack")]
-[Consumes("application/json", "application/x-msgpack")]
 public class UsersController : ControllerBase
 {
     private readonly IMediator _mediator;
@@ -50,6 +49,7 @@ public class UsersController : ControllerBase
     /// <response code="201">Returns the newly created user.</response>
     /// <response code="400">If the request is invalid.</response>
     [HttpPost]
+    [Consumes("application/json", "application/x-msgpack")]
     [ProducesResponseType(typeof(User), 201)]
     [ProducesResponseType(400)]
     public async Task<IActionResult> Create([FromBody] CreateUserCommand command)
