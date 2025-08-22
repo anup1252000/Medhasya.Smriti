@@ -6,10 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>aspnet-Medhasya.Smriti.Api-50c46b76-067c-4756-a499-716e43defa52</UserSecretsId>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MediatR.Extensions.Microsoft.DependencyInjection" Version="11.1.0" />
+    <PackageReference Include="MessagePack.AspNetCoreMvcFormatter" Version="3.1.4" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.5" NoWarn="NU1605" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="9.0.5" NoWarn="NU1605" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.5" />
@@ -22,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Medhasya.Smriti.Application\Medhasya.Smriti.Application.csproj" />
     <ProjectReference Include="..\Medhasya.Smriti.ServiceDefaults\Medhasya.Smriti.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Medhasya.Smriti.Infrastructure\Medhasya.Smriti.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

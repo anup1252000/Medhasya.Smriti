@@ -28,6 +28,20 @@ public class ApplicationDbContext : DbContext
             entity.Property(u => u.FirstName).IsRequired();
             entity.Property(u => u.LastName).IsRequired();
         });
+
+        // Explicitly configure Connection.Requester and Connection.Receiver relationships
+        modelBuilder.Entity<Connection>()
+            .HasOne(c => c.Requester)
+            .WithMany()
+            .HasForeignKey(c => c.RequesterId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Connection>()
+            .HasOne(c => c.Receiver)
+            .WithMany()
+            .HasForeignKey(c => c.ReceiverId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Additional configuration for other entities can be added here
     }
 }
