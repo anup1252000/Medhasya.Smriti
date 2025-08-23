@@ -54,7 +54,21 @@ public class UsersController : ControllerBase
     [ProducesResponseType(400)]
     public async Task<IActionResult> Create([FromBody] CreateUserCommand command)
     {
-        var user = await _mediator.Send(command);
-        return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new { Error = string.Join(", ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)) });
+        }
+
+        try
+        {
+            var user = await _mediator.Send(command);
+            return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
     }
 }

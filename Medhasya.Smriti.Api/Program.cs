@@ -1,13 +1,15 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Identity.Web;
-using MediatR;
-using Medhasya.Smriti.Application.Users.Queries;
-using Medhasya.Smriti.Infrastructure.Persistence; // <-- Add this
-using System.Reflection;
+using Medhasya.Smriti.Api;
+using Medhasya.Smriti.Api.Formatters;
 using Medhasya.Smriti.Api.Swagger;
+using Medhasya.Smriti.Application.Users.Queries;
+using Medhasya.Smriti.Infrastructure.Persistence;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
-using Medhasya.Smriti.Api; // <-- Add this for filter
-using Medhasya.Smriti.Api.Formatters; // <-- Add this for custom formatter
+using Microsoft.Identity.Web;
+using System.Reflection;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Medhasya.Smriti.Api.IntegrationTest")]
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,7 +28,21 @@ builder.Services.AddControllers(options =>
     options.OutputFormatters.Insert(0, new SafeMessagePackOutputFormatter());
     options.InputFormatters.Insert(0, new MessagePack.AspNetCoreMvcFormatter.MessagePackInputFormatter());
     options.Filters.Add(new ForceProblemDetailsJsonContentTypeFilter());
+})
+.ConfigureApiBehaviorOptions(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(e => e.Value?.Errors.Count > 0)
+            .SelectMany(x => x.Value!.Errors)
+            .Select(x => x.ErrorMessage)
+            .ToList();
+
+        return new BadRequestObjectResult(new { error = string.Join(", ", errors) });
+    };
 });
+
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -39,7 +55,7 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<MessagePackContentTypeOperationFilter>();
 });
 
-// Register MediatR (v11 syntax)
+// Register MediatR handlers from Application assembly
 builder.Services.AddMediatR(typeof(GetUserByIdQuery).Assembly);
 
 var app = builder.Build();
@@ -61,3 +77,5 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
