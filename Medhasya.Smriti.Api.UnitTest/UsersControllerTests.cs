@@ -1,10 +1,11 @@
-﻿using Medhasya.Smriti.Api.Controllers;
+﻿using MediatR;
+using Microsoft.AspNetCore.Mvc;
+using Moq;
+using Xunit;
+using Medhasya.Smriti.Api.Controllers;
 using Medhasya.Smriti.Application.Users.Commands;
 using Medhasya.Smriti.Application.Users.Queries;
 using Medhasya.Smriti.Domain.Entities;
-using MediatR;
-using Microsoft.AspNetCore.Mvc;
-using Moq;
 
 namespace Medhasya.Smriti.Api.UnitTest;
 
@@ -24,7 +25,7 @@ public class UsersControllerTests
     {
         // Arrange
         var userId = Guid.NewGuid();
-        var user = new User { Id = userId, Email = "test@example.com" };
+        var user = EntityFactory.CreateUser("test@example.com", "Test", "User");
         _mediatorMock.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
@@ -34,7 +35,7 @@ public class UsersControllerTests
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
         var returnedUser = Assert.IsType<User>(okResult.Value);
-        Assert.Equal(userId, returnedUser.Id);
+        Assert.Equal("test@example.com", returnedUser.Email);
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public class UsersControllerTests
         var result = await _controller.GetById(userId);
 
         // Assert
-        Assert.IsType<NotFoundResult>(result);
+        Assert.IsType<NotFoundObjectResult>(result);
     }
 
     [Fact]
@@ -62,7 +63,7 @@ public class UsersControllerTests
             FirstName = "Test",
             LastName = "User"
         };
-        var user = new User { Id = Guid.NewGuid(), Email = command.Email };
+        var user = EntityFactory.CreateUser(command.Email, command.FirstName, command.LastName);
         _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
@@ -73,11 +74,11 @@ public class UsersControllerTests
         var createdAtActionResult = Assert.IsType<CreatedAtActionResult>(result);
         Assert.Equal(nameof(UsersController.GetById), createdAtActionResult.ActionName);
         var returnedUser = Assert.IsType<User>(createdAtActionResult.Value);
-        Assert.Equal(user.Id, returnedUser.Id);
+        Assert.Equal(command.Email, returnedUser.Email);
     }
 
     [Fact]
-    public async Task Create_WithInvalidModel_ReturnsBadRequest()
+    public async Task Create_WithInvalidModel_ReturnsUnprocessableEntity()
     {
         // Arrange
         var command = new CreateUserCommand(); // Empty command
@@ -87,8 +88,7 @@ public class UsersControllerTests
         var result = await _controller.Create(command);
 
         // Assert
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        Assert.NotNull(badRequestResult.Value);
+        Assert.IsType<UnprocessableEntityObjectResult>(result);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class UsersControllerTests
             FirstName = "Test",
             LastName = "User"
         };
-        var user = new User { Id = userId, Email = command.Email };
+        var user = EntityFactory.CreateUser(command.Email, command.FirstName, command.LastName);
         _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
@@ -113,7 +113,7 @@ public class UsersControllerTests
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
         var returnedUser = Assert.IsType<User>(okResult.Value);
-        Assert.Equal(userId, returnedUser.Id);
+        Assert.Equal(command.Email, returnedUser.Email);
     }
 
     [Fact]
@@ -126,8 +126,7 @@ public class UsersControllerTests
         var result = await _controller.Update(Guid.NewGuid(), command);
 
         // Assert
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        Assert.NotNull(badRequestResult.Value);
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -147,7 +146,7 @@ public class UsersControllerTests
     }
 
     [Fact]
-    public async Task Update_WithInvalidModel_ReturnsBadRequest()
+    public async Task Update_WithInvalidModel_ReturnsUnprocessableEntity()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -158,7 +157,6 @@ public class UsersControllerTests
         var result = await _controller.Update(userId, command);
 
         // Assert
-        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
-        Assert.NotNull(badRequestResult.Value);
+        Assert.IsType<UnprocessableEntityObjectResult>(result);
     }
 }

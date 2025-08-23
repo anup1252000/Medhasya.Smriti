@@ -1,7 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using Medhasya.Smriti.Application.Users.Queries;
 using Medhasya.Smriti.Application.Users.Commands;
+using Medhasya.Smriti.Application.Users.Queries;
 using Medhasya.Smriti.Domain.Entities;
 
 namespace Medhasya.Smriti.Api.Controllers;
@@ -15,13 +15,14 @@ namespace Medhasya.Smriti.Api.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IMediator _mediator;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="UsersController"/> class.
     /// </summary>
     /// <param name="mediator">The mediator instance.</param>
     public UsersController(IMediator mediator)
     {
-        _mediator = mediator;
+        _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
     /// <summary>
@@ -31,13 +32,34 @@ public class UsersController : ControllerBase
     /// <returns>The user if found; otherwise, NotFound.</returns>
     /// <response code="200">Returns the user.</response>
     /// <response code="404">If the user is not found.</response>
+    /// <response code="400">If the ID is invalid.</response>
     [HttpGet("{id}")]
-    [ProducesResponseType(typeof(User), 200)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType(typeof(User), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetById(Guid id)
     {
+        if (id == Guid.Empty)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Invalid ID",
+                Detail = "User ID cannot be empty",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
+
         var user = await _mediator.Send(new GetUserByIdQuery(id));
-        if (user == null) return NotFound();
+        if (user == null)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Title = "User not found",
+                Detail = $"User with ID {id} does not exist",
+                Status = StatusCodes.Status404NotFound
+            });
+        }
+
         return Ok(user);
     }
 
@@ -47,18 +69,17 @@ public class UsersController : ControllerBase
     /// <param name="command">The user creation command.</param>
     /// <returns>The created user.</returns>
     /// <response code="201">Returns the newly created user.</response>
-    /// <response code="400">If the request is invalid.</response>
+    /// <response code="422">If the validation fails.</response>
+    /// <response code="400">If a user with the same email already exists.</response>
     [HttpPost]
-    [Consumes("application/json", "application/x-msgpack")]
-    [ProducesResponseType(typeof(User), 201)]
-    [ProducesResponseType(400)]
+    [ProducesResponseType(typeof(User), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Create([FromBody] CreateUserCommand command)
     {
         if (!ModelState.IsValid)
         {
-            return BadRequest(new { Error = string.Join(", ", ModelState.Values
-                .SelectMany(v => v.Errors)
-                .Select(e => e.ErrorMessage)) });
+            return UnprocessableEntity(ModelState);
         }
 
         try
@@ -66,9 +87,14 @@ public class UsersController : ControllerBase
             var user = await _mediator.Send(command);
             return CreatedAtAction(nameof(GetById), new { id = user.Id }, user);
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
-            return BadRequest(new { Error = ex.Message });
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Creation failed",
+                Detail = ex.Message,
+                Status = StatusCodes.Status400BadRequest
+            });
         }
     }
 
@@ -79,25 +105,29 @@ public class UsersController : ControllerBase
     /// <param name="command">The user update command.</param>
     /// <returns>The updated user.</returns>
     /// <response code="200">Returns the updated user.</response>
-    /// <response code="400">If the request is invalid.</response>
     /// <response code="404">If the user is not found.</response>
+    /// <response code="422">If the validation fails.</response>
+    /// <response code="400">If a user with the same email already exists or if the IDs don't match.</response>
     [HttpPut("{id}")]
-    [Consumes("application/json", "application/x-msgpack")]
-    [ProducesResponseType(typeof(User), 200)]
-    [ProducesResponseType(400)]
-    [ProducesResponseType(404)]
+    [ProducesResponseType(typeof(User), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserCommand command)
     {
         if (id != command.Id)
         {
-            return BadRequest(new { Error = "ID in URL must match ID in request body" });
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Invalid request",
+                Detail = "The ID in the URL must match the ID in the request body",
+                Status = StatusCodes.Status400BadRequest
+            });
         }
 
         if (!ModelState.IsValid)
         {
-            return BadRequest(new { Error = string.Join(", ", ModelState.Values
-                .SelectMany(v => v.Errors)
-                .Select(e => e.ErrorMessage)) });
+            return UnprocessableEntity(ModelState);
         }
 
         try
@@ -105,13 +135,23 @@ public class UsersController : ControllerBase
             var user = await _mediator.Send(command);
             return Ok(user);
         }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Update failed",
+                Detail = ex.Message,
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
         catch (KeyNotFoundException ex)
         {
-            return NotFound(new { Error = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new { Error = ex.Message });
+            return NotFound(new ProblemDetails
+            {
+                Title = "User not found",
+                Detail = ex.Message,
+                Status = StatusCodes.Status404NotFound
+            });
         }
     }
 }

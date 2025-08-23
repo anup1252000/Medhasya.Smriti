@@ -1,45 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Medhasya.Smriti.Application.Repositories;
 using Medhasya.Smriti.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Medhasya.Smriti.Infrastructure.Repositories;
 
-public class GenericRepository<TEntity> : IRepository<TEntity> where TEntity : class
+public abstract class GenericRepository<T> : IRepository<T> where T : class
 {
     protected readonly ApplicationDbContext _context;
-    protected readonly DbSet<TEntity> _dbSet;
+    protected readonly DbSet<T> _dbSet;
+    protected readonly IMemoryCache _cache;
+    protected static readonly TimeSpan DefaultCacheDuration = TimeSpan.FromMinutes(30);
 
-    public GenericRepository(ApplicationDbContext context)
+    protected GenericRepository(ApplicationDbContext context, IMemoryCache cache)
     {
-        _context = context;
-        _dbSet = _context.Set<TEntity>();
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _dbSet = context.Set<T>();
     }
 
-    public virtual async Task<TEntity?> GetByIdAsync(Guid id)
-        => await _dbSet.FindAsync(id);
+    public virtual async Task<T?> GetByIdAsync(Guid id)
+    {
+        return await _dbSet.FindAsync(id);
+    }
 
-    public virtual async Task<IEnumerable<TEntity>> GetAllAsync()
-        => await _dbSet.ToListAsync();
+    public virtual async Task<IReadOnlyList<T>> GetAllAsync()
+    {
+        return await _dbSet.ToListAsync();
+    }
 
-    public virtual async Task AddAsync(TEntity entity)
+    public virtual async Task<T> AddAsync(T entity)
     {
         await _dbSet.AddAsync(entity);
         await _context.SaveChangesAsync();
+        return entity;
     }
 
-    public virtual async Task UpdateAsync(TEntity entity)
+    public virtual async Task UpdateAsync(T entity)
     {
-        _dbSet.Update(entity);
+        _context.Entry(entity).State = EntityState.Modified;
         await _context.SaveChangesAsync();
     }
 
-    public virtual async Task DeleteAsync(Guid id)
+    public virtual async Task DeleteAsync(T entity)
     {
-        var entity = await _dbSet.FindAsync(id);
-        if (entity != null)
+        _dbSet.Remove(entity);
+        await _context.SaveChangesAsync();
+    }
+
+    public virtual async Task<bool> ExistsAsync(Guid id)
+    {
+        return await _dbSet.FindAsync(id) != null;
+    }
+
+    protected static string GetCacheKey<TKey>(string prefix, TKey key) => $"{prefix}_{key}";
+
+    protected IEnumerable<string> GetCacheKeysStartingWith(string prefix)
+    {
+        if (_cache is MemoryCache memoryCache)
         {
-            _dbSet.Remove(entity);
-            await _context.SaveChangesAsync();
+            var field = typeof(MemoryCache).GetProperty("EntriesCollection", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var collection = field?.GetValue(memoryCache) as dynamic;
+
+            if (collection != null)
+            {
+                var keys = new List<string>();
+                foreach (var item in collection)
+                {
+                    var methodInfo = item.GetType().GetProperty("Key");
+                    var key = methodInfo?.GetValue(item) as string;
+                    if (key?.StartsWith(prefix) == true)
+                    {
+                        keys.Add(key);
+                    }
+                }
+                return keys;
+            }
         }
+        return Array.Empty<string>();
     }
 }

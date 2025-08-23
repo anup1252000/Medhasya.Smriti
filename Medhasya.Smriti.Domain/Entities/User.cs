@@ -1,38 +1,209 @@
+using System.ComponentModel.DataAnnotations;
 using MessagePack;
 
 namespace Medhasya.Smriti.Domain.Entities;
 
 [MessagePackObject]
-public class User
+public partial class User
 {
-    [Key(0)]
+    [System.ComponentModel.DataAnnotations.Key]
+    [MessagePack.Key(0)]
     public Guid Id { get; set; }
-    [Key(1)]
+
+    [Required]
+    [EmailAddress]
+    [MessagePack.Key(1)]
     public string Email { get; set; } = string.Empty;
-    [Key(2)]
+
+    [Required]
+    [MessagePack.Key(2)]
     public string FirstName { get; set; } = string.Empty;
-    [Key(3)]
+
+    [Required]
+    [MessagePack.Key(3)]
     public string LastName { get; set; } = string.Empty;
-    [Key(4)]
-    public string Headline { get; set; } = string.Empty;
-    [Key(5)]
-    public string About { get; set; } = string.Empty;
-    [Key(6)]
-    public string Location { get; set; } = string.Empty;
-    [Key(7)]
-    public string ProfileImageUrl { get; set; } = string.Empty;
-    [Key(8)]
+
+    [MessagePack.Key(4)]
+    public string? Headline { get; set; }
+
+    [MessagePack.Key(5)]
+    public string? About { get; set; }
+
+    [MessagePack.Key(6)]
+    public string? Location { get; set; }
+
+    [MessagePack.Key(7)]
+    public string? ProfileImageUrl { get; set; }
+
+    [Required]
+    [MessagePack.Key(8)]
     public DateTime CreatedAt { get; set; }
-    [Key(9)]
-    public DateTime? UpdatedAt { get; set; }
-    [Key(10)]
-    public List<Experience> Experiences { get; set; } = new();
-    [Key(11)]
-    public List<Education> Education { get; set; } = new();
-    [Key(12)]
-    public List<Skill> Skills { get; set; } = new();
-    [Key(13)]
-    public List<Connection> Connections { get; set; } = new();
-    [Key(14)]
-    public List<Post> Posts { get; set; } = new();
+
+    [Required]
+    [MessagePack.Key(9)]
+    public DateTime UpdatedAt { get; set; }
+
+    [MessagePack.Key(10)]
+    public ICollection<Experience> Experiences { get; private set; } = new List<Experience>();
+
+    [MessagePack.Key(11)]
+    public ICollection<Education> Education { get; private set; } = new List<Education>();
+
+    [MessagePack.Key(12)]
+    public ICollection<Skill> Skills { get; private set; } = new List<Skill>();
+
+    [MessagePack.Key(13)]
+    public ICollection<Post> Posts { get; private set; } = new List<Post>();
+
+    [MessagePack.Key(14)]
+    public ICollection<Connection> Connections { get; private set; } = new List<Connection>();
+
+    public User()
+    {
+        Id = Guid.NewGuid();
+        CreatedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public User(string email, string firstName, string lastName, string? headline = null, string? about = null, string? location = null, string? profileImageUrl = null)
+        : this()
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email cannot be empty", nameof(email));
+
+        if (string.IsNullOrWhiteSpace(firstName))
+            throw new ArgumentException("First name cannot be empty", nameof(firstName));
+
+        if (string.IsNullOrWhiteSpace(lastName))
+            throw new ArgumentException("Last name cannot be empty", nameof(lastName));
+
+        Email = email;
+        FirstName = firstName;
+        LastName = lastName;
+        Headline = headline;
+        About = about;
+        Location = location;
+        ProfileImageUrl = profileImageUrl;
+    }
+
+    public void AddExperience(Experience experience)
+    {
+        if (experience == null)
+            throw new ArgumentNullException(nameof(experience));
+
+        Experiences.Add(experience);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddEducation(Education education)
+    {
+        if (education == null)
+            throw new ArgumentNullException(nameof(education));
+
+        Education.Add(education);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddSkill(Skill skill)
+    {
+        if (skill == null)
+            throw new ArgumentNullException(nameof(skill));
+
+        Skills.Add(skill);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddPost(Post post)
+    {
+        if (post == null)
+            throw new ArgumentNullException(nameof(post));
+
+        Posts.Add(post);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddConnection(Connection connection)
+    {
+        if (connection == null)
+            throw new ArgumentNullException(nameof(connection));
+
+        Connections.Add(connection);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void RemoveExperience(Guid experienceId)
+    {
+        var experience = Experiences.FirstOrDefault(e => e.Id == experienceId);
+        if (experience != null)
+        {
+            Experiences.Remove(experience);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemoveEducation(Guid educationId)
+    {
+        var education = Education.FirstOrDefault(e => e.Id == educationId);
+        if (education != null)
+        {
+            Education.Remove(education);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemoveSkill(Guid skillId)
+    {
+        var skill = Skills.FirstOrDefault(s => s.Id == skillId);
+        if (skill != null)
+        {
+            Skills.Remove(skill);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemovePost(Guid postId)
+    {
+        var post = Posts.FirstOrDefault(p => p.Id == postId);
+        if (post != null)
+        {
+            Posts.Remove(post);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemoveConnection(Guid connectionId)
+    {
+        var connection = Connections.FirstOrDefault(c => c.Id == connectionId);
+        if (connection != null)
+        {
+            Connections.Remove(connection);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public string GetFullName()
+    {
+        return $"{FirstName} {LastName}".Trim();
+    }
+
+    public void Update(string email, string firstName, string lastName, string? headline = null, string? about = null, string? location = null, string? profileImageUrl = null)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email cannot be empty", nameof(email));
+
+        if (string.IsNullOrWhiteSpace(firstName))
+            throw new ArgumentException("First name cannot be empty", nameof(firstName));
+
+        if (string.IsNullOrWhiteSpace(lastName))
+            throw new ArgumentException("Last name cannot be empty", nameof(lastName));
+
+        Email = email;
+        FirstName = firstName;
+        LastName = lastName;
+        Headline = headline;
+        About = about;
+        Location = location;
+        ProfileImageUrl = profileImageUrl;
+        UpdatedAt = DateTime.UtcNow;
+    }
 }

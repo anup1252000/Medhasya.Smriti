@@ -21,27 +21,27 @@ public class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand, User>
             throw new KeyNotFoundException($"User with ID {request.Id} not found");
         }
 
-        // Check if email is being changed and if it's already in use
-        if (user.Email != request.Email)
-        {
-            var existingUser = await _userRepository.GetByEmailAsync(request.Email);
-            if (existingUser != null)
-            {
-                throw new InvalidOperationException($"Email {request.Email} is already in use");
-            }
-        }
+        // Update user fields
+        user.Update(
+            request.Email,
+            request.FirstName,
+            request.LastName,
+            request.Headline,
+            request.About,
+            request.Location,
+            request.ProfileImageUrl
+        );
 
-        user.Email = request.Email;
-        user.FirstName = request.FirstName;
-        user.LastName = request.LastName;
-        user.Headline = request.Headline;
-        user.About = request.About;
-        user.Location = request.Location;
-        user.ProfileImageUrl = request.ProfileImageUrl;
-        user.UpdatedAt = DateTime.UtcNow;
-
+        // Save changes
         await _userRepository.UpdateAsync(user);
 
-        return user;
+        // Get the updated user
+        var updatedUser = await _userRepository.GetByIdAsync(request.Id);
+        if (updatedUser == null)
+        {
+            throw new InvalidOperationException("Failed to retrieve updated user");
+        }
+
+        return updatedUser;
     }
 }

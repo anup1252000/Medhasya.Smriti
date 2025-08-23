@@ -1,10 +1,11 @@
 namespace Medhasya.Smriti.Application.Repositories;
 
-public interface IRepository<TEntity> where TEntity : class
+public interface IRepository<T> where T : class
 {
-    Task<TEntity?> GetByIdAsync(Guid id);
-    Task<IEnumerable<TEntity>> GetAllAsync();
-    Task AddAsync(TEntity entity);
-    Task UpdateAsync(TEntity entity);
-    Task DeleteAsync(Guid id);
+    Task<T?> GetByIdAsync(Guid id);
+    Task<IReadOnlyList<T>> GetAllAsync();
+    Task<T> AddAsync(T entity);
+    Task UpdateAsync(T entity);
+    Task DeleteAsync(T entity);
+    Task<bool> ExistsAsync(Guid id);
 }
