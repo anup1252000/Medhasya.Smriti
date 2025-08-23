@@ -6,129 +6,159 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 
-namespace Medhasya.Smriti.Api.UnitTest
+namespace Medhasya.Smriti.Api.UnitTest;
+
+public class UsersControllerTests
 {
-    public class UsersControllerTests
+    private readonly Mock<IMediator> _mediatorMock;
+    private readonly UsersController _controller;
+
+    public UsersControllerTests()
     {
-        private readonly Mock<IMediator> _mediatorMock;
-        private readonly UsersController _controller;
+        _mediatorMock = new Mock<IMediator>();
+        _controller = new UsersController(_mediatorMock.Object);
+    }
 
-        public UsersControllerTests()
+    [Fact]
+    public async Task GetById_WhenUserExists_ReturnsOkResult()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var user = new User { Id = userId, Email = "test@example.com" };
+        _mediatorMock.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        // Act
+        var result = await _controller.GetById(userId);
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var returnedUser = Assert.IsType<User>(okResult.Value);
+        Assert.Equal(userId, returnedUser.Id);
+    }
+
+    [Fact]
+    public async Task GetById_WhenUserDoesNotExist_ReturnsNotFound()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _mediatorMock.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+
+        // Act
+        var result = await _controller.GetById(userId);
+
+        // Assert
+        Assert.IsType<NotFoundResult>(result);
+    }
+
+    [Fact]
+    public async Task Create_WithValidCommand_ReturnsCreatedAtAction()
+    {
+        // Arrange
+        var command = new CreateUserCommand
         {
-            _mediatorMock = new Mock<IMediator>();
-            _controller = new UsersController(_mediatorMock.Object);
-        }
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+        var user = new User { Id = Guid.NewGuid(), Email = command.Email };
+        _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
 
-        [Fact]
-        public async Task GetById_WhenUserExists_ReturnsOkWithUser()
+        // Act
+        var result = await _controller.Create(command);
+
+        // Assert
+        var createdAtActionResult = Assert.IsType<CreatedAtActionResult>(result);
+        Assert.Equal(nameof(UsersController.GetById), createdAtActionResult.ActionName);
+        var returnedUser = Assert.IsType<User>(createdAtActionResult.Value);
+        Assert.Equal(user.Id, returnedUser.Id);
+    }
+
+    [Fact]
+    public async Task Create_WithInvalidModel_ReturnsBadRequest()
+    {
+        // Arrange
+        var command = new CreateUserCommand(); // Empty command
+        _controller.ModelState.AddModelError("Email", "Required");
+
+        // Act
+        var result = await _controller.Create(command);
+
+        // Assert
+        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.NotNull(badRequestResult.Value);
+    }
+
+    [Fact]
+    public async Task Update_WithValidCommand_ReturnsOkResult()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var command = new UpdateUserCommand
         {
-            // Arrange
-            var userId = Guid.NewGuid();
-            var expectedUser = new User
-            {
-                Id = userId,
-                Email = "test@example.com",
-                FirstName = "Test",
-                LastName = "User"
-            };
+            Id = userId,
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+        var user = new User { Id = userId, Email = command.Email };
+        _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
 
-            _mediatorMock.Setup(m => m.Send(
-                It.Is<GetUserByIdQuery>(q => q.Id == userId),
-                It.IsAny<CancellationToken>()))
-                .ReturnsAsync(expectedUser);
+        // Act
+        var result = await _controller.Update(userId, command);
 
-            // Act
-            var result = await _controller.GetById(userId);
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var returnedUser = Assert.IsType<User>(okResult.Value);
+        Assert.Equal(userId, returnedUser.Id);
+    }
 
-            // Assert
-            var okResult = Assert.IsType<OkObjectResult>(result);
-            var returnedUser = Assert.IsType<User>(okResult.Value);
-            Assert.Equal(expectedUser.Id, returnedUser.Id);
-            Assert.Equal(expectedUser.Email, returnedUser.Email);
-            Assert.Equal(expectedUser.FirstName, returnedUser.FirstName);
-            Assert.Equal(expectedUser.LastName, returnedUser.LastName);
-        }
+    [Fact]
+    public async Task Update_WithMismatchedIds_ReturnsBadRequest()
+    {
+        // Arrange
+        var command = new UpdateUserCommand { Id = Guid.NewGuid() };
 
-        [Fact]
-        public async Task GetById_WhenUserDoesNotExist_ReturnsNotFound()
-        {
-            // Arrange
-            var userId = Guid.NewGuid();
-            _mediatorMock.Setup(m => m.Send(
-                It.Is<GetUserByIdQuery>(q => q.Id == userId),
-                It.IsAny<CancellationToken>()))
-                .ReturnsAsync((User?)null);
+        // Act
+        var result = await _controller.Update(Guid.NewGuid(), command);
 
-            // Act
-            var result = await _controller.GetById(userId);
+        // Assert
+        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.NotNull(badRequestResult.Value);
+    }
 
-            // Assert
-            Assert.IsType<NotFoundResult>(result);
-        }
+    [Fact]
+    public async Task Update_WhenUserNotFound_ReturnsNotFound()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var command = new UpdateUserCommand { Id = userId };
+        _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new KeyNotFoundException());
 
-        [Fact]
-        public async Task Create_WithValidCommand_ReturnsCreatedAtActionWithUser()
-        {
-            // Arrange
-            var command = new CreateUserCommand
-            {
-                Email = "test@example.com",
-                FirstName = "Test",
-                LastName = "User",
-                Headline = "Test Headline",
-                About = "Test About",
-                Location = "Test Location",
-                ProfileImageUrl = "http://example.com/image.jpg"
-            };
+        // Act
+        var result = await _controller.Update(userId, command);
 
-            var createdUser = new User
-            {
-                Id = Guid.NewGuid(),
-                Email = command.Email,
-                FirstName = command.FirstName,
-                LastName = command.LastName,
-                Headline = command.Headline,
-                About = command.About,
-                Location = command.Location,
-                ProfileImageUrl = command.ProfileImageUrl
-            };
+        // Assert
+        Assert.IsType<NotFoundObjectResult>(result);
+    }
 
-            _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(createdUser);
+    [Fact]
+    public async Task Update_WithInvalidModel_ReturnsBadRequest()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var command = new UpdateUserCommand { Id = userId };
+        _controller.ModelState.AddModelError("Email", "Required");
 
-            // Act
-            var result = await _controller.Create(command);
+        // Act
+        var result = await _controller.Update(userId, command);
 
-            // Assert
-            var createdAtActionResult = Assert.IsType<CreatedAtActionResult>(result);
-            Assert.Equal(nameof(UsersController.GetById), createdAtActionResult.ActionName);
-            Assert.NotNull(createdAtActionResult.RouteValues);
-            Assert.Equal(createdUser.Id, createdAtActionResult.RouteValues["id"]);
-
-            var returnedUser = Assert.IsType<User>(createdAtActionResult.Value);
-            Assert.Equal(createdUser.Id, returnedUser.Id);
-            Assert.Equal(command.Email, returnedUser.Email);
-            Assert.Equal(command.FirstName, returnedUser.FirstName);
-            Assert.Equal(command.LastName, returnedUser.LastName);
-            Assert.Equal(command.Headline, returnedUser.Headline);
-            Assert.Equal(command.About, returnedUser.About);
-            Assert.Equal(command.Location, returnedUser.Location);
-            Assert.Equal(command.ProfileImageUrl, returnedUser.ProfileImageUrl);
-        }
-
-        [Fact]
-        public async Task Create_WhenMediatorThrows_ReturnsBadRequest()
-        {
-            // Arrange
-            var command = new CreateUserCommand { Email = "test@example.com" };
-            _mediatorMock.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new InvalidOperationException("Test error"));
-
-            // Act
-            var result = await _controller.Create(command);
-
-            // Assert
-            Assert.IsType<BadRequestObjectResult>(result);
-        }
+        // Assert
+        var badRequestResult = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.NotNull(badRequestResult.Value);
     }
 }

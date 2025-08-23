@@ -71,4 +71,47 @@ public class UsersController : ControllerBase
             return BadRequest(new { Error = ex.Message });
         }
     }
+
+    /// <summary>
+    /// Updates an existing user.
+    /// </summary>
+    /// <param name="id">The ID of the user to update.</param>
+    /// <param name="command">The user update command.</param>
+    /// <returns>The updated user.</returns>
+    /// <response code="200">Returns the updated user.</response>
+    /// <response code="400">If the request is invalid.</response>
+    /// <response code="404">If the user is not found.</response>
+    [HttpPut("{id}")]
+    [Consumes("application/json", "application/x-msgpack")]
+    [ProducesResponseType(typeof(User), 200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(404)]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserCommand command)
+    {
+        if (id != command.Id)
+        {
+            return BadRequest(new { Error = "ID in URL must match ID in request body" });
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(new { Error = string.Join(", ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)) });
+        }
+
+        try
+        {
+            var user = await _mediator.Send(command);
+            return Ok(user);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { Error = ex.Message });
+        }
+    }
 }

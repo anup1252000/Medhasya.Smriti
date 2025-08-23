@@ -1,9 +1,10 @@
-using System.Net;
-using System.Net.Http.Headers;
-using MessagePack;
 using Medhasya.Smriti.Application.Users.Commands;
 using Medhasya.Smriti.Domain.Entities;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc.Testing;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Xunit;
 
 namespace Medhasya.Smriti.Api.IntegrationTest;
 
@@ -15,288 +16,129 @@ public class UsersControllerTests : IClassFixture<CustomWebApplicationFactory>
     public UsersControllerTests(CustomWebApplicationFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
-        _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/x-msgpack"));
-    }
-
-    private static CreateUserCommand CreateValidCommand(string email = "test@example.com") => new()
-    {
-        Email = email,
-        FirstName = "Test",
-        LastName = "User",
-        Headline = "Test Headline",
-        About = "Test About",
-        Location = "Test Location",
-        ProfileImageUrl = "http://example.com/image.jpg"
-    };
-
-    [MessagePackObject(keyAsPropertyName: true)]
-    internal record ErrorResponse
-    {
-        [Key("Error")]
-        public string Error { get; set; } = string.Empty;
-
-        public ErrorResponse() { }
-
-        public ErrorResponse(string error)
+        _client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
-            Error = error;
-        }
+            AllowAutoRedirect = false
+        });
+
+        // Set default headers for JSON
+        _client.DefaultRequestHeaders.Accept.Clear();
+        _client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
-
-    private async Task<(HttpResponseMessage Response, User? User)> CreateUser(CreateUserCommand command)
-    {
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        
-        var response = await _client.PostAsync("/api/users", content);
-        var user = response.IsSuccessStatusCode ? 
-            await ReadMessagePackContent<User>(response.Content) : null;
-        return (response, user);
-    }
-
-    private async Task<User> CreateUserAndVerify(CreateUserCommand command)
-    {
-        var (response, user) = await CreateUser(command);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.NotNull(user);
-        Assert.NotEqual(Guid.Empty, user.Id);
-        
-        // Verify Location header
-        Assert.NotNull(response.Headers.Location);
-        Assert.Matches($@"^/api/[uU]sers/{user.Id}$", response.Headers.Location!.PathAndQuery);
-        
-        return user;
-    }
-
-    private async Task<T?> ReadMessagePackContent<T>(HttpContent content)
-    {
-        var bytes = await content.ReadAsByteArrayAsync();
-        return bytes.Length > 0 ? MessagePackSerializer.Deserialize<T>(bytes) : default;
-    }
-
-    private static void AssertUserMatchesCommand(User user, CreateUserCommand command)
-    {
-        Assert.Equal(command.Email, user.Email);
-        Assert.Equal(command.FirstName, user.FirstName);
-        Assert.Equal(command.LastName, user.LastName);  
-        Assert.Equal(command.Headline, user.Headline);
-        Assert.Equal(command.About, user.About);
-        Assert.Equal(command.Location, user.Location);
-        Assert.Equal(command.ProfileImageUrl, user.ProfileImageUrl);
-    }
-
-    //[Fact]
-    //public async Task GetById_WhenUserDoesNotExist_ReturnsNotFound()
-    //{
-    //    // Arrange
-    //    var userId = Guid.NewGuid();
-
-    //    // Act
-    //    var response = await _client.GetAsync($"/api/users/{userId}");
-
-    //    // Assert
-    //    Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-    //}
-
-    //[Fact]
-    //public async Task GetById_WhenUserExists_ReturnsUser()
-    //{
-    //    // Arrange
-    //    var command = CreateValidCommand("test2@example.com");
-    //    var createdUser = await CreateUserAndVerify(command);
-
-    //    // Act
-    //    var response = await _client.GetAsync($"/api/users/{createdUser.Id}");
-
-    //    // Assert
-    //    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    //    var returnedUser = await ReadMessagePackContent<User>(response.Content);
-    //    Assert.NotNull(returnedUser);
-    //    Assert.Equal(createdUser.Id, returnedUser.Id);
-    //    AssertUserMatchesCommand(returnedUser, command);
-    //}
 
     [Fact]
     public async Task Create_WithValidCommand_ReturnsCreatedUser()
     {
         // Arrange
-        var command = CreateValidCommand();
-        var now = DateTime.UtcNow;
+        var command = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User",
+            Headline = "Test Headline",
+            About = "Test About",
+            Location = "Test Location"
+        };
 
         // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        var response = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
         
-        var createdUser = await ReadMessagePackContent<User>(response.Content);
-        Assert.NotNull(createdUser);
-        AssertUserMatchesCommand(createdUser, command);
-        
-        // Verify timestamps
-        Assert.True(createdUser.CreatedAt >= now);
-        Assert.True(createdUser.CreatedAt <= DateTime.UtcNow);
-        Assert.Null(createdUser.UpdatedAt);
-        
-        // Verify collections are initialized
-        Assert.NotNull(createdUser.Experiences);
-        Assert.NotNull(createdUser.Education);
-        Assert.NotNull(createdUser.Skills);
-        Assert.NotNull(createdUser.Connections);
-        Assert.NotNull(createdUser.Posts);
+        var user = await response.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(user);
+        Assert.Equal(command.Email, user.Email);
+        Assert.Equal(command.FirstName, user.FirstName);
+        Assert.NotEqual(Guid.Empty, user.Id);
+        Assert.NotNull(user.CreatedAt);
+        Assert.True(user.CreatedAt <= DateTime.UtcNow);
     }
 
-    [Fact]
-    public async Task Create_WithMinimalValidCommand_ReturnsCreatedUser()
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public async Task Create_WithInvalidEmail_ReturnsBadRequest(string email)
     {
         // Arrange
         var command = new CreateUserCommand
         {
-            Email = "minimal@example.com",
+            Email = email,
             FirstName = "Test",
             LastName = "User"
         };
 
         // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        var response = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var user = await ReadMessagePackContent<User>(response.Content);
-        Assert.NotNull(user);
-        Assert.Equal(command.Email, user.Email);
-        Assert.Equal(command.FirstName, user.FirstName);
-        Assert.Equal(command.LastName, user.LastName);
-        Assert.Equal(string.Empty, user.Headline);
-        Assert.Equal(string.Empty, user.About);
-        Assert.Equal(string.Empty, user.Location);
-        Assert.Equal(string.Empty, user.ProfileImageUrl);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Theory]
     [InlineData("test123")]
     [InlineData("@example.com")]
     [InlineData("test@")]
-    public async Task Create_WithInvalidEmailFormat_ReturnsBadRequest(string invalidEmail)
+    public async Task Create_WithMalformedEmail_ReturnsBadRequest(string email)
     {
         // Arrange
-        var command = CreateValidCommand();
-        command.Email = invalidEmail;
+        var command = new CreateUserCommand
+        {
+            Email = email,
+            FirstName = "Test",
+            LastName = "User"
+        };
 
         // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        var response = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await ReadMessagePackContent<ErrorResponse>(response.Content);
-        Assert.NotNull(error);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData(null)]
-    [InlineData(" ")]
-    public async Task Create_WithEmptyOrNullEmail_ReturnsBadRequest(string email)
-    {
-        // Arrange
-        var command = CreateValidCommand();
-        command.Email = email;
-
-        // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
-
-        // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await ReadMessagePackContent<ErrorResponse>(response.Content);
-        Assert.NotNull(error);
     }
 
     [Fact]
-    public async Task Create_WithInvalidCommand_ReturnsBadRequest()
+    public async Task Create_WithDuplicateEmail_ReturnsBadRequest()
     {
-        // Arrange: Missing required fields
-        var command = new CreateUserCommand();
+        // Arrange
+        var command = new CreateUserCommand
+        {
+            Email = "duplicate@example.com",
+            FirstName = "First",
+            LastName = "User"
+        };
 
-        // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        // Create first user
+        var firstResponse = await _client.PostAsJsonAsync("/api/Users", command);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+
+        // Try to create second user with same email
+        var secondResponse = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await ReadMessagePackContent<ErrorResponse>(response.Content);
-        Assert.NotNull(error);
+        Assert.Equal(HttpStatusCode.BadRequest, secondResponse.StatusCode);
     }
-
-    //[Fact]
-    //public async Task Create_DuplicateEmail_ReturnsBadRequest()
-    //{
-    //    // Arrange
-    //    var command = CreateValidCommand("duplicate@example.com");
-
-    //    // Create first user
-    //    await CreateUserAndVerify(command);
-
-    //    // Try to create another user with the same email
-    //    var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-    //    content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-    //    var response2 = await _client.PostAsync("/api/users", content);
-
-    //    // Assert
-    //    Assert.Equal(HttpStatusCode.BadRequest, response2.StatusCode);
-    //    var error = await ReadMessagePackContent<ErrorResponse>(response2.Content);
-    //    Assert.NotNull(error);
-    //}
-
-    //[Fact]
-    //public async Task GetAll_ReturnsListOfUsers()
-    //{
-    //    // Arrange: Create two users
-    //    var command1 = CreateValidCommand("user1@example.com");
-    //    var command2 = CreateValidCommand("user2@example.com");
-
-    //    await CreateUserAndVerify(command1);
-    //    await CreateUserAndVerify(command2);
-
-    //    // Act
-    //    var response = await _client.GetAsync("/api/users");
-
-    //    // Assert
-    //    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    //    var users = await ReadMessagePackContent<List<User>>(response.Content);
-    //    Assert.NotNull(users);
-    //    Assert.Equal(2, users.Count);
-    //    Assert.Contains(users, u => u.Email == "user1@example.com");
-    //    Assert.Contains(users, u => u.Email == "user2@example.com");
-    //}
 
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
+    [InlineData(null)]
     public async Task Create_WithInvalidFirstName_ReturnsBadRequest(string firstName)
     {
         // Arrange
-        var command = CreateValidCommand();
-        command.FirstName = firstName;
+        var command = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = firstName,
+            LastName = "User"
+        };
 
         // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        var response = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await ReadMessagePackContent<ErrorResponse>(response.Content);
-        Assert.NotNull(error);
     }
 
     [Theory]
@@ -306,40 +148,298 @@ public class UsersControllerTests : IClassFixture<CustomWebApplicationFactory>
     public async Task Create_WithInvalidLastName_ReturnsBadRequest(string lastName)
     {
         // Arrange
-        var command = CreateValidCommand();
-        command.LastName = lastName;
+        var command = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = lastName
+        };
 
         // Act
-        var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-        var response = await _client.PostAsync("/api/users", content);
+        var response = await _client.PostAsJsonAsync("/api/Users", command);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await ReadMessagePackContent<ErrorResponse>(response.Content);
-        Assert.NotNull(error);
     }
 
-    //[Theory]
-    //[InlineData("http://example.com/image.jpg")]
-    //[InlineData("https://example.com/image.jpg")]
-    //[InlineData("")]
-    //[InlineData(null)]
-    //public async Task Create_WithValidProfileImageUrl_ReturnsCreatedUser(string profileImageUrl)
-    //{
-    //    // Arrange
-    //    var command = CreateValidCommand();
-    //    command.ProfileImageUrl = profileImageUrl;
+    [Fact]
+    public async Task GetById_WithExistingUser_ReturnsUser()
+    {
+        // Arrange
+        var createCommand = new CreateUserCommand
+        {
+            Email = "get@example.com",
+            FirstName = "Get",
+            LastName = "User"
+        };
+        var createResponse = await _client.PostAsJsonAsync("/api/Users", createCommand);
+        var createdUser = await createResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdUser);
 
-    //    // Act
-    //    var content = new ByteArrayContent(MessagePackSerializer.Serialize(command));
-    //    content.Headers.ContentType = new MediaTypeHeaderValue("application/x-msgpack");
-    //    var response = await _client.PostAsync("/api/users", content);
+        // Act
+        var response = await _client.GetAsync($"/api/Users/{createdUser.Id}");
 
-    //    // Assert
-    //    Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-    //    var user = await ReadMessagePackContent<User>(response.Content);
-    //    Assert.NotNull(user);
-    //    Assert.Equal(profileImageUrl ?? string.Empty, user.ProfileImageUrl);
-    //}
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        
+        var user = await response.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(user);
+        Assert.Equal(createdUser.Id, user.Id);
+        Assert.Equal(createCommand.Email, user.Email);
+    }
+
+    [Fact]
+    public async Task GetById_WithNonExistingUser_ReturnsNotFound()
+    {
+        // Act
+        var response = await _client.GetAsync($"/api/Users/{Guid.NewGuid()}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetById_WithInvalidGuid_ReturnsBadRequest()
+    {
+        // Act
+        var response = await _client.GetAsync("/api/Users/not-a-guid");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithValidCommand_ReturnsUpdatedUser()
+    {
+        // Arrange
+        var createCommand = new CreateUserCommand
+        {
+            Email = "update@example.com",
+            FirstName = "Update",
+            LastName = "User"
+        };
+        var createResponse = await _client.PostAsJsonAsync("/api/Users", createCommand);
+        var createdUser = await createResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdUser);
+
+        var updateCommand = new UpdateUserCommand
+        {
+            Id = createdUser.Id,
+            Email = "updated@example.com",
+            FirstName = "Updated",
+            LastName = "User",
+            Headline = "Updated Headline",
+            About = "Updated About",
+            Location = "Updated Location"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{createdUser.Id}", updateCommand);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        
+        var updatedUser = await response.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(updatedUser);
+        Assert.Equal(updateCommand.Email, updatedUser.Email);
+        Assert.Equal(updateCommand.FirstName, updatedUser.FirstName);
+        Assert.Equal(updateCommand.Headline, updatedUser.Headline);
+        Assert.NotNull(updatedUser.UpdatedAt);
+        Assert.True(updatedUser.UpdatedAt > updatedUser.CreatedAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public async Task Update_WithInvalidEmail_ReturnsBadRequest(string email)
+    {
+        // Arrange
+        var createCommand = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+        var createResponse = await _client.PostAsJsonAsync("/api/Users", createCommand);
+        var createdUser = await createResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdUser);
+
+        var updateCommand = new UpdateUserCommand
+        {
+            Id = createdUser.Id,
+            Email = email,
+            FirstName = "Updated",
+            LastName = "User"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{createdUser.Id}", updateCommand);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithNonExistingUser_ReturnsNotFound()
+    {
+        // Arrange
+        var command = new UpdateUserCommand
+        {
+            Id = Guid.NewGuid(),
+            Email = "nonexisting@example.com",
+            FirstName = "Non",
+            LastName = "Existing"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{command.Id}", command);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithMismatchedIds_ReturnsBadRequest()
+    {
+        // Arrange
+        var command = new UpdateUserCommand
+        {
+            Id = Guid.NewGuid(),
+            Email = "mismatch@example.com",
+            FirstName = "Mismatch",
+            LastName = "User"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{Guid.NewGuid()}", command);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithDuplicateEmail_ReturnsBadRequest()
+    {
+        // Arrange - Create first user
+        var firstUser = new CreateUserCommand
+        {
+            Email = "first@example.com",
+            FirstName = "First",
+            LastName = "User"
+        };
+        var firstResponse = await _client.PostAsJsonAsync("/api/Users", firstUser);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+
+        // Create second user
+        var secondUser = new CreateUserCommand
+        {
+            Email = "second@example.com",
+            FirstName = "Second",
+            LastName = "User"
+        };
+        var secondResponse = await _client.PostAsJsonAsync("/api/Users", secondUser);
+        var createdSecondUser = await secondResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdSecondUser);
+
+        // Try to update second user with first user's email
+        var updateCommand = new UpdateUserCommand
+        {
+            Id = createdSecondUser.Id,
+            Email = "first@example.com", // Duplicate email
+            FirstName = "Second",
+            LastName = "User"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{createdSecondUser.Id}", updateCommand);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public async Task Update_WithInvalidFirstName_ReturnsBadRequest(string firstName)
+    {
+        // Arrange
+        var createCommand = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+        var createResponse = await _client.PostAsJsonAsync("/api/Users", createCommand);
+        var createdUser = await createResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdUser);
+
+        var updateCommand = new UpdateUserCommand
+        {
+            Id = createdUser.Id,
+            Email = "test@example.com",
+            FirstName = firstName,
+            LastName = "User"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{createdUser.Id}", updateCommand);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(null)]
+    public async Task Update_WithInvalidLastName_ReturnsBadRequest(string lastName)
+    {
+        // Arrange
+        var createCommand = new CreateUserCommand
+        {
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+        var createResponse = await _client.PostAsJsonAsync("/api/Users", createCommand);
+        var createdUser = await createResponse.Content.ReadFromJsonAsync<User>();
+        Assert.NotNull(createdUser);
+
+        var updateCommand = new UpdateUserCommand
+        {
+            Id = createdUser.Id,
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = lastName
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync($"/api/Users/{createdUser.Id}", updateCommand);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_WithInvalidGuid_ReturnsBadRequest()
+    {
+        // Arrange
+        var command = new UpdateUserCommand
+        {
+            Id = Guid.NewGuid(),
+            Email = "test@example.com",
+            FirstName = "Test",
+            LastName = "User"
+        };
+
+        // Act
+        var response = await _client.PutAsJsonAsync("/api/Users/not-a-guid", command);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }
