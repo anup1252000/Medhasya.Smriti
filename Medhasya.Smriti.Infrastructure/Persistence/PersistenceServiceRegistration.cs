@@ -28,11 +28,11 @@ public static class PersistenceServiceRegistration
 
         // Register repositories
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<IRepository<Experience>, ExperienceRepository>();
         services.AddScoped<IRepository<Education>, EducationRepository>();
         services.AddScoped<IRepository<Skill>, SkillRepository>();
         services.AddScoped<IRepository<Connection>, ConnectionRepository>();
-        services.AddScoped<IRepository<Post>, PostRepository>();
         services.AddScoped<IRepository<Comment>, CommentRepository>();
         services.AddScoped<IRepository<Like>, LikeRepository>();
 
