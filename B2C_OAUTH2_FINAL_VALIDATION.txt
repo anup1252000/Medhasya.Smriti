@@ -1,0 +1,246 @@
+## ? COMPLETE B2C OAUTH2 CONFIGURATION - FINAL VALIDATION
+
+**Build Status**: ? SUCCESS  
+**Client Secret**: ? SET (7C18Q~a7D9GKeNx2hhUcqO-Nu9B0slhvPcJADdm7)  
+**Configuration**: ? COMPLETE  
+
+---
+
+## ?? CURRENT CONFIGURATION
+
+### appsettings.json
+```
+Instance:       https://medhasyasmriti.b2clogin.com
+TenantId:                  0ca13eda-8e07-44d1-a9d8-fd5a3ac293de
+ClientId:  31a49ad1-459e-4c3e-9336-b9f38c5a9867
+Domain:medhasyasmriti.onmicrosoft.com
+SignUpSignInPolicy:        B2C_1_SignUpSignIn
+ResetPasswordPolicy:       B2C_1_PasswordReset
+EditProfilePolicy:   B2C_1_EditProfile
+CallbackPath:              /signin-oidc
+SignedOutCallbackPath:     /signout-callback-oidc
+```
+
+### User Secrets
+```
+AzureB2C:ClientSecret:     7C18Q~a7D9GKeNx2hhUcqO-Nu9B0slhvPcJADdm7
+```
+
+### launchSettings.json
+```
+HTTPS Port:                7105
+HTTP Port:               5216
+```
+
+### Program.cs OAuth2 Configuration
+```
+AuthorizationUrl:          https://medhasyasmriti.b2clogin.com/oauth2/v2.0/authorize?p=B2C_1_SignUpSignIn
+TokenUrl:     https://medhasyasmriti.b2clogin.com/oauth2/v2.0/token?p=B2C_1_SignUpSignIn
+Scopes:              openid profile offline_access
+Redirect URL (Swagger):    /swagger/oauth2-redirect.html (relative - expands to https://localhost:7105/swagger/oauth2-redirect.html)
+```
+
+---
+
+## ?? REQUIRED B2C PORTAL CONFIGURATION
+
+### Must Register These Redirect URIs in Azure B2C App Registration:
+
+**Go to: Azure Portal ? Azure AD B2C ? App registrations ? Medhasya.Smriti.Api ? Authentication**
+
+```
+? https://localhost:7105/signin-oidc
+? https://localhost:7105/signout-callback-oidc
+? https://localhost:7105/swagger/oauth2-redirect.html
+```
+
+---
+
+## ?? OAuth2 Authorization Flow
+
+```
+1. User navigates to: https://localhost:7105/swagger
+
+2. User clicks "Authorize" button
+
+3. Swagger constructs authorization URL:
+   https://medhasyasmriti.b2clogin.com/oauth2/v2.0/authorize
+   ?p=B2C_1_SignUpSignIn
+   &client_id=31a49ad1-459e-4c3e-9336-b9f38c5a9867
+   &response_type=code
+   &scope=openid profile offline_access
+&redirect_uri=https://localhost:7105/swagger/oauth2-redirect.html
+   &code_challenge=...
+   &code_challenge_method=S256
+
+4. B2C validates redirect_uri against registered URIs
+   ? If matches ? Show login page
+   ? If doesn't match ? Error "resource not found"
+
+5. User signs in with B2C credentials
+
+6. B2C redirects to: https://localhost:7105/swagger/oauth2-redirect.html?code=AUTH_CODE
+
+7. Swagger exchanges code for token:
+   POST https://medhasyasmriti.b2clogin.com/oauth2/v2.0/token
+   Body: {
+     grant_type: authorization_code,
+     code: AUTH_CODE,
+  client_id: 31a49ad1-459e-4c3e-9336-b9f38c5a9867,
+     client_secret: 7C18Q~a7D9GKeNx2hhUcqO-Nu9B0slhvPcJADdm7,
+     redirect_uri: https://localhost:7105/swagger/oauth2-redirect.html
+   }
+
+8. B2C returns access token and ID token
+
+9. Swagger stores tokens and includes in API requests:
+   Authorization: Bearer {access_token}
+
+10. API validates token and processes request ?
+```
+
+---
+
+## ? VALIDATION CHECKLIST
+
+**Code Configuration**
+- [x] appsettings.json values correct
+- [x] User Secrets set with ClientSecret
+- [x] Program.cs OAuth2 configured
+- [x] Swagger OAuth2 redirect URL set
+- [x] Build successful (0 errors)
+
+**Azure B2C Portal**
+- [ ] Verify redirect URIs registered (Port 7105!)
+- [ ] Verify all 3 URIs are present
+- [ ] Verify client secret is correct
+
+**Testing**
+- [ ] Run the application: `dotnet run --project Medhasya.Smriti.Api`
+- [ ] Navigate to: https://localhost:7105/swagger
+- [ ] Click "Authorize" button
+- [ ] Should redirect to B2C login (NOT error page)
+- [ ] Sign in with B2C credentials
+- [ ] Should return to Swagger authenticated
+- [ ] Try protected endpoint
+
+---
+
+## ?? TESTING INSTRUCTIONS
+
+### Step 1: Verify Portal Configuration
+1. Go to Azure Portal
+2. Navigate to Azure AD B2C ? App registrations ? Medhasya.Smriti.Api
+3. Click "Authentication"
+4. Under "Redirect URIs", verify all 3 are registered with port **7105**
+5. If not, add them now
+
+### Step 2: Run Application
+```bash
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Api
+dotnet run
+```
+
+### Step 3: Test Swagger OAuth2
+1. Open browser: https://localhost:7105/swagger
+2. You should see: "Medhasya API v1" with Swagger UI
+3. Click "Authorize" button (top right)
+4. You should see OAuth2 dialog with:
+   - ClientId field: 31a49ad1-459e-4c3e-9336-b9f38c5a9867
+   - Scopes: openid profile offline_access
+   - Authorize button
+5. Click "Authorize"
+6. **Expected**: Redirect to B2C login page (medhasyasmriti.b2clogin.com)
+7. **Error if**: "resource not found" or 404 error
+8. Sign in with B2C credentials
+9. Should redirect back to Swagger
+10. Swagger should show "Authorize" button as unlocked
+11. Try an endpoint like `GET /api/posts`
+12. Should work without 401 Unauthorized error
+
+---
+
+## ?? TROUBLESHOOTING
+
+### Error: "The resource you are looking for has been removed..."
+
+**Cause**: Redirect URI mismatch
+
+**Check**:
+1. Is the redirect URI registered in B2C portal?
+2. Does the port match (7105 not 5001)?
+3. Is the path exactly `/swagger/oauth2-redirect.html`?
+4. Are there any extra spaces or characters?
+
+**Fix**: Go to B2C portal and verify/update redirect URIs
+
+### Error: 401 Unauthorized on Protected Endpoints
+
+**Cause**: Token validation failing or scopes not granted
+
+**Check**:
+1. Did you successfully authenticate?
+2. Is the access token included in request header?
+3. Are the scopes correct in the request?
+
+**Fix**: Re-authorize and ensure you grant all scopes
+
+### Error: "Invalid client or Client does not have permission..."
+
+**Cause**: ClientId or ClientSecret mismatch
+
+**Check**:
+1. Verify ClientId in appsettings.json matches B2C
+2. Verify ClientSecret in user-secrets matches B2C
+3. ClientSecret should be: `7C18Q~a7D9GKeNx2hhUcqO-Nu9B0slhvPcJADdm7`
+
+**Fix**: Update the values to match B2C portal
+
+---
+
+## ?? CONFIGURATION SUMMARY
+
+| Component | Value | Status |
+|-----------|-------|--------|
+| B2C Instance | medhasyasmriti.b2clogin.com | ? |
+| B2C Tenant ID | 0ca13eda-8e07-44d1-a9d8-fd5a3ac293de | ? |
+| App Client ID | 31a49ad1-459e-4c3e-9336-b9f38c5a9867 | ? |
+| App Client Secret | 7C18Q~a7D9GKeNx2hhUcqO-Nu9B0slhvPcJADdm7 | ? |
+| SignUp/SignIn Policy | B2C_1_SignUpSignIn | ? |
+| Auth URL | /oauth2/v2.0/authorize?p=B2C_1_SignUpSignIn | ? |
+| Token URL | /oauth2/v2.0/token?p=B2C_1_SignUpSignIn | ? |
+| App Port | 7105 | ? |
+| Redirect URI | https://localhost:7105/swagger/oauth2-redirect.html | ?? Verify in Portal |
+| OAuth2 Scopes | openid profile offline_access | ? |
+| PKCE | Enabled (S256) | ? |
+
+---
+
+## ?? READY TO TEST
+
+**Prerequisites Met**:
+- ? Code compiled successfully
+- ? appsettings.json configured
+- ? Client Secret stored
+- ? OAuth2 endpoints defined
+- ? Swagger configured
+
+**Action Required**:
+1. Verify/Update B2C Portal redirect URIs (Port 7105!)
+2. Run the application
+3. Test Swagger OAuth2 flow
+4. Sign in with B2C credentials
+5. Test protected endpoints
+
+**Expected Outcome**:
+- B2C login page loads (not error)
+- Successful authentication
+- Protected endpoints return data
+- Token included in API requests
+
+---
+
+**Status**: ? **READY FOR TESTING**  
+**Build**: ? **SUCCESS**  
+**Next**: Verify B2C portal ? Run app ? Test Swagger
+

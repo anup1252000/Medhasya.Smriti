@@ -14,26 +14,34 @@ namespace Medhasya.Smriti.Api.UnitTest;
 public class PostsControllerTests
 {
     private readonly Mock<IMediator> _mediatorMock;
+    private readonly Mock<IHttpContextAccessor> _httpContextAccessorMock;
     private readonly PostsController _controller;
     private readonly Guid _currentUserId;
 
     public PostsControllerTests()
     {
         _mediatorMock = new Mock<IMediator>();
-        _controller = new PostsController(_mediatorMock.Object);
+        _httpContextAccessorMock = new Mock<IHttpContextAccessor>();
         _currentUserId = Guid.NewGuid();
 
         // Setup ClaimsPrincipal
         var claims = new List<Claim>
         {
-            new Claim("sub", _currentUserId.ToString())
+            new Claim("sub", _currentUserId.ToString()),
+            new Claim("http://schemas.microsoft.com/identity/claims/objectidentifier", _currentUserId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, _currentUserId.ToString())
         };
         var identity = new ClaimsIdentity(claims);
         var principal = new ClaimsPrincipal(identity);
 
+        var httpContext = new DefaultHttpContext { User = principal };
+        _httpContextAccessorMock.Setup(x => x.HttpContext).Returns(httpContext);
+
+        _controller = new PostsController(_mediatorMock.Object, _httpContextAccessorMock.Object);
+
         _controller.ControllerContext = new ControllerContext
         {
-            HttpContext = new DefaultHttpContext { User = principal }
+            HttpContext = httpContext
         };
     }
 
