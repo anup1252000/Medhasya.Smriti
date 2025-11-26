@@ -103,22 +103,16 @@ public class UserRepository : GenericRepository<User>, IUserRepository
         if (existingUser != null)
             throw new InvalidOperationException($"User with email {entity.Email} already exists");
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
             entity.CreatedAt = DateTime.UtcNow;
             entity.UpdatedAt = DateTime.UtcNow;
             await _dbSet.AddAsync(entity);
             await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
             await InvalidateUserCacheAsync(entity);
             return entity;
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
+        });
     }
 
     public override async Task UpdateAsync(User entity)
@@ -142,8 +136,8 @@ public class UserRepository : GenericRepository<User>, IUserRepository
                 throw new InvalidOperationException($"User with email {entity.Email} already exists");
         }
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
             existingUser.Email = entity.Email;
             existingUser.FirstName = entity.FirstName;
@@ -155,14 +149,9 @@ public class UserRepository : GenericRepository<User>, IUserRepository
             existingUser.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
             await InvalidateUserCacheAsync(existingUser);
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
+            return (object?)null;
+        });
     }
 
     public override async Task DeleteAsync(User entity)
@@ -170,19 +159,14 @@ public class UserRepository : GenericRepository<User>, IUserRepository
         if (entity == null)
             throw new ArgumentNullException(nameof(entity));
 
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-        try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
             _dbSet.Remove(entity);
             await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
             await InvalidateUserCacheAsync(entity);
-        }
-        catch
-        {
-            await transaction.RollbackAsync();
-            throw;
-        }
+            return (object?)null;
+        });
     }
 
     private async Task InvalidateUserCacheAsync(User user)

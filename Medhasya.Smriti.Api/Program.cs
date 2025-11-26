@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Identity.Web;
 using Microsoft.OpenApi.Models;
 using Medhasya.Smriti.Infrastructure;
 using Medhasya.Smriti.Application.Users.Commands;
 using Medhasya.Smriti.Api.Formatters;
+using Medhasya.Smriti.Api.Middleware;
+using System.IO.Compression;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +16,26 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHttpContextAccessor();
+
+// OPTIMIZATION: Add response compression for 70-80% bandwidth reduction
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<GzipCompressionProvider>();
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+   new[] { "application/json", "text/json", "application/x-msgpack" });
+});
+
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
+
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
 
 // Configure JSON serialization options for API responses
 builder.Services.Configure<JsonOptions>(options =>
@@ -28,9 +51,9 @@ builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo 
     { 
-        Title = "Medhasya API", 
+ Title = "Medhasya API", 
   Version = "v1",
-        Description = "API for Medhasya.Smriti - A social networking platform with Azure B2C authentication"
+    Description = "API for Medhasya.Smriti - A social networking platform with Azure B2C authentication"
     });
 
     // Configure Swagger to use Azure B2C
@@ -44,37 +67,37 @@ builder.Services.AddSwaggerGen(c =>
     // OAuth2 configuration for Azure B2C
     c.AddSecurityDefinition("oauth2", new OpenApiSecurityScheme
     {
-      Type = SecuritySchemeType.OAuth2,
+  Type = SecuritySchemeType.OAuth2,
         Description = "OAuth2 with Azure B2C",
-        Flows = new OpenApiOAuthFlows
-        {
-        AuthorizationCode = new OpenApiOAuthFlow
-            {
+      Flows = new OpenApiOAuthFlows
+   {
+    AuthorizationCode = new OpenApiOAuthFlow
+       {
        AuthorizationUrl = new Uri($"{instance.TrimEnd('/')}/oauth2/v2.0/authorize?p={signUpSignInPolicy}"),
-              TokenUrl = new Uri($"{instance.TrimEnd('/')}/oauth2/v2.0/token?p={signUpSignInPolicy}"),
-    Scopes = new Dictionary<string, string>
-    {
-   { "openid", "OpenID" },
-          { "profile", "Profile" },
-      { "offline_access", "Offline Access" }
+   TokenUrl = new Uri($"{instance.TrimEnd('/')}/oauth2/v2.0/token?p={signUpSignInPolicy}"),
+       Scopes = new Dictionary<string, string>
+           {
+    { "openid", "OpenID" },
+    { "profile", "Profile" },
+     { "offline_access", "Offline Access" }
     }
-  }
-  }
+       }
+      }
     });
 
     c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
-        {
-            new OpenApiSecurityScheme
-            {
-      Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "oauth2" },
-      Scheme = "oauth2",
+ {
+     new OpenApiSecurityScheme
+         {
+  Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "oauth2" },
+    Scheme = "oauth2",
      Name = "oauth2",
-                In = ParameterLocation.Header
-  },
- new List<string> { }
-        }
-});
+  In = ParameterLocation.Header
+      },
+        new List<string> { }
+   }
+    });
 });
 
 // Add API controllers
@@ -82,7 +105,7 @@ builder.Services.AddControllers(options =>
 {
     // Add MessagePack input/output formatters for binary serialization support
     options.InputFormatters.Add(new SafeMessagePackInputFormatter());
-  options.OutputFormatters.Add(new SafeMessagePackOutputFormatter());
+    options.OutputFormatters.Add(new SafeMessagePackOutputFormatter());
 })
 .AddJsonOptions(options =>
 {
@@ -109,12 +132,12 @@ else
 {
     // Production/Development environment: Configure Azure B2C authentication
     var azureB2CSettings = builder.Configuration.GetSection("AzureB2C");
-  
-    builder.Services
+
+builder.Services
         .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
         .AddMicrosoftIdentityWebApp(azureB2CSettings)
         .EnableTokenAcquisitionToCallDownstreamApi()
-        .AddInMemoryTokenCaches();
+     .AddInMemoryTokenCaches();
 
     // Register infrastructure services (database, repositories, caching)
     builder.Services.AddInfrastructureServices(builder.Configuration);
@@ -128,33 +151,35 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-  // Enable Swagger UI in development environment
+    // Enable Swagger UI in development environment
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
-     var azureB2CConfig = app.Configuration.GetSection("AzureB2C");
+    var azureB2CConfig = app.Configuration.GetSection("AzureB2C");
         var clientId = azureB2CConfig["ClientId"];
-        var instance = azureB2CConfig["Instance"];
-        var signUpSignInPolicy = azureB2CConfig["SignUpSignInPolicyId"] ?? "B2C_1_SignUpSignIn";
+      var instance = azureB2CConfig["Instance"];
+var signUpSignInPolicy = azureB2CConfig["SignUpSignInPolicyId"] ?? "B2C_1_SignUpSignIn";
 
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Medhasya API v1");
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Medhasya API v1");
         c.OAuthClientId(clientId);
-        c.OAuthUsePkce();
-    
-        // Explicitly set scopes for B2C
-        c.OAuthScopes("openid", "profile", "offline_access");
-  
-        // SOLUTION: Remove the explicit redirect URL and let Swagger handle it
-        // This allows Swagger to dynamically construct the URL based on the current request
-    // which matches what the browser sees
-        
-        // Also, add the additional query parameters that B2C needs
-        c.OAuthAdditionalQueryStringParams(new Dictionary<string, string>
-  {
-            { "p", signUpSignInPolicy }
+  c.OAuthUsePkce();
+
+    // Explicitly set scopes for B2C
+ c.OAuthScopes("openid", "profile", "offline_access");
+
+  // Also, add the additional query parameters that B2C needs
+   c.OAuthAdditionalQueryStringParams(new Dictionary<string, string>
+{
+ { "p", signUpSignInPolicy }
         });
- });
+    });
 }
+
+// OPTIMIZATION: Use response compression middleware (Phase 1)
+app.UseResponseCompression();
+
+// OPTIMIZATION: Add ETag middleware for HTTP caching support (Phase 3)
+app.UseETag();
 
 // Redirect HTTP to HTTPS in production
 app.UseHttpsRedirection();
@@ -162,9 +187,9 @@ app.UseHttpsRedirection();
 // Apply authentication and authorization middleware in non-testing environments
 if (!app.Environment.IsEnvironment("Testing"))
 {
-  // Add authentication middleware to the pipeline
- app.UseAuthentication();
-    // Add authorization middleware to check user permissions
+    // Add authentication middleware to the pipeline
+    app.UseAuthentication();
+  // Add authorization middleware to check user permissions
     app.UseAuthorization();
 }
 

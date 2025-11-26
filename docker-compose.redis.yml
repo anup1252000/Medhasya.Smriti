@@ -1,0 +1,28 @@
+﻿version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    container_name: medhasya-redis
+    ports:
+      - '6379:6379'
+    command: redis-server --appendonly yes --requirepass medhasya_redis_password_dev --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'medhasya_redis_password_dev', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - medhasya-network
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+    driver: local
+
+networks:
+  medhasya-network:
+    driver: bridge
+

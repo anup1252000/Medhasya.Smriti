@@ -1,0 +1,78 @@
+## ? AZURE B2C REMOVAL - QUICK REFERENCE
+
+**Status**: ? COMPLETE | **Build**: ? SUCCESS
+
+---
+
+## ?? WHAT WAS REMOVED
+
+### From All Controllers:
+- ? `[Authorize]` attributes
+- ? `[AllowAnonymous]` attributes
+- ? `GetCurrentUserId()` methods
+- ? `GetCurrentUserIdOrNull()` methods
+- ? Claims extraction logic
+- ? `IHttpContextAccessor` dependency
+
+### From Each Controller:
+
+**ConnectionsController**
+- Removed: 2 helper methods
+- Updated: 10+ endpoints
+- Now: All accept userId parameter
+
+**PostsController**
+- Removed: 3 helper methods, IHttpContextAccessor
+- Updated: 10+ endpoints
+- Now: All accept userId parameter
+
+**UsersController**
+- Removed: 2 helper methods, IHttpContextAccessor
+- Updated: All endpoints
+- Now: Constructor only takes IMediator
+
+**CommentsController**
+- Removed: 1 helper method
+- Updated: Create, Update, Delete
+- Now: All accept userId parameter
+
+---
+
+## ?? API CHANGES
+
+### Before (Auth Required):
+```
+POST /api/posts
+Authorization: Bearer {token}
+```
+
+### After (No Auth):
+```
+POST /api/posts?userId={guid}
+```
+
+### Pattern:
+All write operations now require `userId` query parameter.
+
+---
+
+## ? TESTING STATUS
+
+| Test File | Status |
+|-----------|--------|
+| UsersControllerTests.cs | ? Updated |
+| PostsControllerTests.cs | ? Updated |
+| CommentsControllerTests.cs | ? Updated |
+| Build | ? SUCCESS |
+
+---
+
+## ?? READY TO USE
+
+- No Azure B2C needed
+- No authentication setup
+- All endpoints open
+- Pass userId as parameter
+
+**Build: ? SUCCESS (0 errors)**
+

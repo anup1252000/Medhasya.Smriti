@@ -219,26 +219,18 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
         if (entity == null)
             throw new ArgumentNullException(nameof(entity));
 
- // Use database transaction for consistency
-        await using var transaction = await _context.Database.BeginTransactionAsync();
- try
+  var strategy = _context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-       // Set creation timestamp
-          entity.CreatedAt = DateTime.UtcNow;
-     await _dbSet.AddAsync(entity);
-      await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-            
-          // Invalidate user's posts cache after adding
-    await InvalidateUserPostsCacheAsync(entity.UserId);
-     return entity;
-    }
-        catch
-   {
-      // Rollback on failure
-            await transaction.RollbackAsync();
-          throw;
-      }
+            // Set creation timestamp
+            entity.CreatedAt = DateTime.UtcNow;
+ await _dbSet.AddAsync(entity);
+await _context.SaveChangesAsync();
+       
+// Invalidate user's posts cache after adding
+        await InvalidateUserPostsCacheAsync(entity.UserId);
+            return entity;
+      });
     }
 
     /// <summary>
@@ -253,58 +245,44 @@ public class PostRepository : GenericRepository<Post>, IPostRepository
             throw new ArgumentNullException(nameof(entity));
 
         var existingPost = await _dbSet.FindAsync(entity.Id)
-   ?? throw new KeyNotFoundException($"Post with ID {entity.Id} not found");
+    ?? throw new KeyNotFoundException($"Post with ID {entity.Id} not found");
 
-        // Use database transaction for consistency
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-  try
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-        // Update only the mutable properties
-     existingPost.Content = entity.Content;
+            // Update only the mutable properties
+    existingPost.Content = entity.Content;
       existingPost.MediaUrl = entity.MediaUrl;
-            existingPost.UpdatedAt = DateTime.UtcNow;
+         existingPost.UpdatedAt = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync();
-       await transaction.CommitAsync();
-      
-            // Invalidate post cache after updating
-            await InvalidatePostCacheAsync(entity);
-        }
-        catch
-        {
-            // Rollback on failure
-       await transaction.RollbackAsync();
-            throw;
-        }
-    }
+   await _context.SaveChangesAsync();
+            
+        // Invalidate post cache after updating
+     await InvalidatePostCacheAsync(entity);
+            return (object?)null;
+        });
+ }
 
-    /// <summary>
+ /// <summary>
     /// Deletes a post with transaction support and cache invalidation.
     /// </summary>
-  /// <param name="entity">The post to delete.</param>
+    /// <param name="entity">The post to delete.</param>
     /// <exception cref="ArgumentNullException">Thrown if entity is null.</exception>
     public override async Task DeleteAsync(Post entity)
     {
         if (entity == null)
-            throw new ArgumentNullException(nameof(entity));
+throw new ArgumentNullException(nameof(entity));
 
-        // Use database transaction for consistency
-   await using var transaction = await _context.Database.BeginTransactionAsync();
-        try
-     {
-            _dbSet.Remove(entity);
-  await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+   _dbSet.Remove(entity);
+     await _context.SaveChangesAsync();
             
-    // Invalidate post cache after deletion
-         await InvalidatePostCacheAsync(entity);
-        }
- catch
-      {
-         // Rollback on failure
-        await transaction.RollbackAsync();
-            throw;
-        }
+        // Invalidate post cache after deletion
+     await InvalidatePostCacheAsync(entity);
+    return (object?)null;
+      });
     }
 
     /// <summary>
