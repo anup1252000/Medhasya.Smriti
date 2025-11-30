@@ -58,6 +58,12 @@ public partial class User
     [MessagePack.Key(14)]
     public ICollection<Connection> Connections { get; private set; } = new List<Connection>();
 
+    [MessagePack.Key(15)]
+    public ICollection<Follow> Followers { get; private set; } = new List<Follow>();
+
+    [MessagePack.Key(16)]
+    public ICollection<Follow> Following { get; private set; } = new List<Follow>();
+
     public User()
     {
         Id = Guid.NewGuid();
@@ -131,6 +137,24 @@ public partial class User
         UpdatedAt = DateTime.UtcNow;
     }
 
+    public void AddFollower(Follow follower)
+    {
+        if (follower == null)
+            throw new ArgumentNullException(nameof(follower));
+
+        Followers.Add(follower);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void AddFollowing(Follow following)
+    {
+        if (following == null)
+            throw new ArgumentNullException(nameof(following));
+
+        Following.Add(following);
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void RemoveExperience(Guid experienceId)
     {
         var experience = Experiences.FirstOrDefault(e => e.Id == experienceId);
@@ -177,6 +201,26 @@ public partial class User
         if (connection != null)
         {
             Connections.Remove(connection);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemoveFollower(Guid followerId)
+    {
+        var follower = Followers.FirstOrDefault(f => f.Id == followerId);
+        if (follower != null)
+        {
+            Followers.Remove(follower);
+            UpdatedAt = DateTime.UtcNow;
+        }
+    }
+
+    public void RemoveFollowing(Guid followingId)
+    {
+        var following = Following.FirstOrDefault(f => f.Id == followingId);
+        if (following != null)
+        {
+            Following.Remove(following);
             UpdatedAt = DateTime.UtcNow;
         }
     }

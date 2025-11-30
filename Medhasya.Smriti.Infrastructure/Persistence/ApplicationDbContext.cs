@@ -39,13 +39,21 @@ public class ApplicationDbContext : DbContext
     /// <summary>Gets or sets the Likes table containing post and comment likes.</summary>
     public DbSet<Like> Likes => Set<Like>();
 
+    // Notification entities
+    /// <summary>Gets or sets the Notifications table containing user notifications.</summary>
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    // Follow entities
+    /// <summary>Gets or sets the Follows table containing follow relationships between users.</summary>
+    public DbSet<Follow> Follows => Set<Follow>();
+
     /// <summary>
     /// Configures the database model, including entity mappings and relationships.
     /// </summary>
     /// <param name="modelBuilder">The ModelBuilder used to configure the model.</param>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        base.OnModelCreating(modelBuilder);
+      base.OnModelCreating(modelBuilder);
 
         // Configure User entity and relationships
         modelBuilder.Entity<User>(entity =>
@@ -70,12 +78,56 @@ public class ApplicationDbContext : DbContext
 
         // Receiver: User who received the connection request
         modelBuilder.Entity<Connection>()
-            .HasOne(c => c.Receiver)
-            .WithMany()
+     .HasOne(c => c.Receiver)
+   .WithMany()
             .HasForeignKey(c => c.ReceiverId)
             // Restrict deletion to prevent orphaned connection records
-            .OnDelete(DeleteBehavior.Restrict);
+     .OnDelete(DeleteBehavior.Restrict);
 
-        // Additional configuration for other entities can be added here
+        // Configure Notification entity and relationships
+        modelBuilder.Entity<Notification>(entity =>
+     {
+  entity.HasKey(n => n.Id);
+   // Sender: User who sends the notification
+   entity.HasOne(n => n.Sender)
+                .WithMany()
+                .HasForeignKey(n => n.SenderId)
+      // Restrict deletion to prevent orphaned notification records
+         .OnDelete(DeleteBehavior.Restrict);
+
+            // Receiver: User who receives the notification
+            entity.HasOne(n => n.Receiver)
+          .WithMany()
+    .HasForeignKey(n => n.ReceiverId)
+  // Restrict deletion to prevent orphaned notification records
+         .OnDelete(DeleteBehavior.Restrict);
+  });
+
+        // Configure Follow entity relationships
+        modelBuilder.Entity<Follow>(entity =>
+        {
+     entity.HasKey(f => f.Id);
+
+// Follower: User who follows
+            entity.HasOne(f => f.Follower)
+     .WithMany()
+         .HasForeignKey(f => f.FollowerId)
+         .OnDelete(DeleteBehavior.Restrict);
+
+            // Following: User being followed
+     entity.HasOne(f => f.Following)
+    .WithMany()
+    .HasForeignKey(f => f.FollowingId)
+       .OnDelete(DeleteBehavior.Restrict);
+
+    // Unique constraint to prevent duplicate follows
+         entity.HasIndex(f => new { f.FollowerId, f.FollowingId }).IsUnique();
+    
+    // Indexes for performance
+          entity.HasIndex(f => new { f.FollowingId, f.IsActive });
+            entity.HasIndex(f => new { f.FollowerId, f.IsActive });
+        });
+
+  // Additional configuration for other entities can be added here
     }
 }

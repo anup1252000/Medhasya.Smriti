@@ -79,6 +79,8 @@ MaxPoolSize = 50, // Maximum connections in pool
         services.AddScoped<IUserRepository, UserRepository>();
 services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
+ services.AddScoped<INotificationRepository, NotificationRepository>();
+   services.AddScoped<IFollowRepository, FollowRepository>();
 
         // Register generic repositories for CRUD operations
   services.AddScoped<IRepository<Like>, LikeRepository>();
