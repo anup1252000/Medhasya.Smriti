@@ -8,7 +8,7 @@ namespace Medhasya.Smriti.Application.Repositories;
 /// </summary>
 public interface ICommentRepository : IRepository<Comment>
 {
-  /// <summary>
+    /// <summary>
     /// Retrieves all comments for a specific post with pagination.
     /// </summary>
     /// <param name="postId">The unique identifier of the post.</param>
@@ -24,7 +24,7 @@ public interface ICommentRepository : IRepository<Comment>
     /// <param name="page">The page number (1-based).</param>
     /// <param name="pageSize">The number of comments per page.</param>
     /// <returns>A read-only list of comments by the user.</returns>
-  Task<IReadOnlyList<Comment>> GetByUserIdAsync(Guid userId, int page = 1, int pageSize = 10);
+    Task<IReadOnlyList<Comment>> GetByUserIdAsync(Guid userId, int page = 1, int pageSize = 10);
 
     /// <summary>
     /// Retrieves a comment with its related user and post information.
@@ -39,4 +39,12 @@ public interface ICommentRepository : IRepository<Comment>
     /// <param name="postId">The unique identifier of the post.</param>
     /// <returns>The number of comments on the post.</returns>
     Task<int> GetCommentCountAsync(Guid postId);
+
+    /// <summary>
+    /// Gets all comments for a specific post without pagination.
+    /// Used for getting comment count and full lists.
+    /// </summary>
+    /// <param name="postId">The unique identifier of the post.</param>
+    /// <returns>A read-only list of all comments for the post.</returns>
+    Task<IReadOnlyList<Comment>> GetCommentsByPostIdAsync(Guid postId);
 }

@@ -8,10 +8,16 @@
 
   <ItemGroup>
     <PackageReference Include="MediatR" Version="12.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Medhasya.Smriti.Domain\Medhasya.Smriti.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="SignalR\Hubs\" />
+    <Folder Include="SignalR\Services\" />
   </ItemGroup>
 
 </Project>

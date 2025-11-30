@@ -107,22 +107,49 @@ var cacheOptions = new MemoryCacheEntryOptions()
   /// </summary>
     public async Task<int> GetCommentCountAsync(Guid postId)
     {
-        var cacheKey = $"comment_count_{postId}";
+var cacheKey = $"comment_count_{postId}";
         
-        if (_cache.TryGetValue(cacheKey, out int cachedCount))
+   if (_cache.TryGetValue(cacheKey, out int cachedCount))
         {
-            return cachedCount;
+ return cachedCount;
         }
 
- var count = await _context.Comments
-  .Where(c => c.PostId == postId)
-            .CountAsync();
+    var count = await _context.Comments
+    .Where(c => c.PostId == postId)
+        .CountAsync();
 
-      var cacheOptions = new MemoryCacheEntryOptions()
+        var cacheOptions = new MemoryCacheEntryOptions()
             .SetSlidingExpiration(TimeSpan.FromMinutes(5));
         
         _cache.Set(cacheKey, count, cacheOptions);
     
-     return count;
+        return count;
+    }
+
+    /// <summary>
+    /// Gets all comments for a specific post without pagination.
+    /// Used for getting comment count and full lists.
+    /// </summary>
+    public async Task<IReadOnlyList<Comment>> GetCommentsByPostIdAsync(Guid postId)
+  {
+        var cacheKey = $"comments_post_{postId}_all";
+        
+        if (_cache.TryGetValue(cacheKey, out IReadOnlyList<Comment>? cachedComments))
+        {
+         return cachedComments ?? new List<Comment>().AsReadOnly();
+        }
+
+        var comments = await _context.Comments
+   .Where(c => c.PostId == postId)
+    .Include(c => c.User)
+          .OrderByDescending(c => c.CreatedAt)
+  .ToListAsync();
+
+      var cacheOptions = new MemoryCacheEntryOptions()
+       .SetSlidingExpiration(TimeSpan.FromMinutes(5));
+  
+        _cache.Set(cacheKey, comments.AsReadOnly(), cacheOptions);
+        
+     return comments.AsReadOnly();
     }
 }

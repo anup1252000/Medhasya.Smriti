@@ -23,4 +23,6 @@ public class Post
     public List<Comment> Comments { get; set; } = new();
     [Key(8)]
     public List<Like> Likes { get; set; } = new();
+    [Key(9)]
+    public int ShareCount { get; set; } = 0;
 }

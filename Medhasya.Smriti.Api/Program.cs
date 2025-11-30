@@ -8,6 +8,10 @@ using Medhasya.Smriti.Infrastructure;
 using Medhasya.Smriti.Application.Users.Commands;
 using Medhasya.Smriti.Api.Formatters;
 using Medhasya.Smriti.Api.Middleware;
+using Medhasya.Smriti.Infrastructure.Optimization;
+using Medhasya.Smriti.Infrastructure.SignalR;
+using Medhasya.Smriti.Api.Hubs;
+using Medhasya.Smriti.Api.Services;
 using System.IO.Compression;
 using System.Reflection;
 
@@ -22,7 +26,7 @@ builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
     options.Providers.Add<GzipCompressionProvider>();
-    options.Providers.Add<BrotliCompressionProvider>();
+  options.Providers.Add<BrotliCompressionProvider>();
     options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
    new[] { "application/json", "text/json", "application/x-msgpack" });
 });
@@ -42,9 +46,12 @@ builder.Services.Configure<JsonOptions>(options =>
 {
     // Enable case-insensitive property binding for incoming requests
     options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
-    // Format JSON output for readability in development
+ // Format JSON output for readability in development
     options.JsonSerializerOptions.WriteIndented = true;
 });
+
+// OPTIMIZATION: Register memory optimization service
+builder.Services.AddSingleton<IMemoryOptimizationService, MemoryOptimizationService>();
 
 // Add Swagger/OpenAPI documentation with Azure B2C security
 builder.Services.AddSwaggerGen(c =>
@@ -69,14 +76,14 @@ builder.Services.AddSwaggerGen(c =>
     {
   Type = SecuritySchemeType.OAuth2,
         Description = "OAuth2 with Azure B2C",
-      Flows = new OpenApiOAuthFlows
+    Flows = new OpenApiOAuthFlows
    {
     AuthorizationCode = new OpenApiOAuthFlow
        {
        AuthorizationUrl = new Uri($"{instance.TrimEnd('/')}/oauth2/v2.0/authorize?p={signUpSignInPolicy}"),
    TokenUrl = new Uri($"{instance.TrimEnd('/')}/oauth2/v2.0/token?p={signUpSignInPolicy}"),
        Scopes = new Dictionary<string, string>
-           {
+   {
     { "openid", "OpenID" },
     { "profile", "Profile" },
      { "offline_access", "Offline Access" }
@@ -85,7 +92,7 @@ builder.Services.AddSwaggerGen(c =>
       }
     });
 
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+ c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
  {
      new OpenApiSecurityScheme
@@ -94,7 +101,7 @@ builder.Services.AddSwaggerGen(c =>
     Scheme = "oauth2",
      Name = "oauth2",
   In = ParameterLocation.Header
-      },
+ },
         new List<string> { }
    }
     });
@@ -146,6 +153,39 @@ builder.Services
 // Add authorization policies
 builder.Services.AddAuthorization();
 
+// Add SignalR services (Phase 3)
+builder.Services.AddSignalR(options =>
+{
+    options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+    options.MaximumReceiveMessageSize = 1024 * 1024; // 1MB max message size
+});
+
+// Register SignalR Connection Management (Phase 3)
+builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
+builder.Services.AddSingleton<IOfflineMessageStore, OfflineMessageStore>();
+
+// Register SignalR Services (Phase 3)
+builder.Services.AddScoped<SignalRService>();
+builder.Services.AddScoped<ISignalRNotificationService>(sp => sp.GetRequiredService<SignalRService>());
+builder.Services.AddScoped<ISignalRFeedService>(sp => sp.GetRequiredService<SignalRService>());
+builder.Services.AddScoped<ISignalRPresenceService>(sp => sp.GetRequiredService<SignalRService>());
+builder.Services.AddScoped<ISignalRReactionService>(sp => sp.GetRequiredService<SignalRService>());
+
+ // Register Week 2 Services (Phase 3)
+builder.Services.AddScoped<ISearchUpdateService, SearchUpdateService>();
+
+// Register Broadcast Services for Application Layer (Phase 3 Week 2)
+builder.Services.AddScoped<Medhasya.Smriti.Application.Services.INotificationBroadcastService, NotificationBroadcastService>();
+builder.Services.AddScoped<Medhasya.Smriti.Application.Services.IFeedBroadcastService, FeedBroadcastService>();
+
+// Register Presence and Engagement Services (Phase 3 Week 2 - Continued)
+builder.Services.AddScoped<Medhasya.Smriti.Application.Services.IPresenceBroadcastService, PresenceBroadcastService>();
+builder.Services.AddScoped<Medhasya.Smriti.Application.Services.IEngagementBroadcastService, EngagementBroadcastService>();
+
+// Register Rate Limiting (Phase 3 Week 3)
+builder.Services.AddScoped<IRateLimitingService, RateLimitingService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -157,7 +197,7 @@ if (app.Environment.IsDevelopment())
     {
     var azureB2CConfig = app.Configuration.GetSection("AzureB2C");
         var clientId = azureB2CConfig["ClientId"];
-      var instance = azureB2CConfig["Instance"];
+    var instance = azureB2CConfig["Instance"];
 var signUpSignInPolicy = azureB2CConfig["SignUpSignInPolicyId"] ?? "B2C_1_SignUpSignIn";
 
     c.SwaggerEndpoint("/swagger/v1/swagger.json", "Medhasya API v1");
@@ -171,12 +211,21 @@ var signUpSignInPolicy = azureB2CConfig["SignUpSignInPolicyId"] ?? "B2C_1_SignUp
    c.OAuthAdditionalQueryStringParams(new Dictionary<string, string>
 {
  { "p", signUpSignInPolicy }
-        });
+ });
     });
 }
 
 // OPTIMIZATION: Use response compression middleware (Phase 1)
 app.UseResponseCompression();
+
+// OPTIMIZATION: Add performance monitoring middleware
+app.UseMiddleware<PerformanceMonitoringMiddleware>();
+
+// OPTIMIZATION: Add cache headers middleware
+app.UseMiddleware<CacheHeadersMiddleware>();
+
+// OPTIMIZATION: Add compression optimization middleware
+app.UseMiddleware<CompressionOptimizationMiddleware>();
 
 // OPTIMIZATION: Add ETag middleware for HTTP caching support (Phase 3)
 app.UseETag();
@@ -195,6 +244,16 @@ if (!app.Environment.IsEnvironment("Testing"))
 
 // Map controller routes
 app.MapControllers();
+
+// Map SignalR Hubs (Phase 3)
+app.MapHub<NotificationHub>("/hubs/notifications");
+app.MapHub<FeedHub>("/hubs/feed");
+app.MapHub<PresenceHub>("/hubs/presence");
+app.MapHub<ReactionHub>("/hubs/reactions");
+
+// Map Week 2 Hubs (Phase 3)
+app.MapHub<TypingIndicatorHub>("/hubs/typing");
+app.MapHub<SearchHub>("/hubs/search");
 
 // Health check endpoint (no auth required)
 app.MapGet("/health", () => Results.Ok("API is healthy"))
