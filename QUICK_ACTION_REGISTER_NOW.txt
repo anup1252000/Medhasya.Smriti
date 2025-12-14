@@ -1,0 +1,67 @@
+? QUICK FIX - DO THIS NOW
+==========================
+
+## ?? THE PROBLEM
+Registration error: "An error occurred. Please try again."
+
+## ? THE FIX
+Redis disabled + API must be running
+
+## ?? START HERE
+
+### Terminal 1 (API):
+```
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Api
+dotnet run
+```
+Wait for: "listening on: https://localhost:5001"
+
+### Terminal 2 (Web):
+```
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Web
+dotnet run
+```
+Wait for: "listening on: https://localhost:7188"
+
+### Browser:
+```
+https://localhost:7188/Account/Register
+
+Fill:
+- First Name: John
+- Last Name: Doe
+- Email: john@example.com
+- Password: test123
+
+Click: Create Account
+```
+
+### Result:
+? Should redirect to Feed page
+
+---
+
+## ?? CHECKLIST
+
+- [ ] Stopped all running apps
+- [ ] Started API in Terminal 1
+- [ ] API shows "listening on: https://localhost:5001"
+- [ ] Started Web in Terminal 2
+- [ ] Web shows "listening on: https://localhost:7188"
+- [ ] Opened browser to register page
+- [ ] Filled registration form
+- [ ] Clicked "Create Account"
+- [ ] Redirected to Feed page ?
+
+---
+
+## ? IF IT FAILS
+
+1. Check API logs (Terminal 1) for errors
+2. Go to: https://localhost:7188/Account/Diagnose
+3. See exact error message
+4. Check: Is PostgreSQL running?
+
+---
+
+Done! That's all you need to do. ??

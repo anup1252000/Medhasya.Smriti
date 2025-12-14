@@ -134,17 +134,46 @@ if (builder.Environment.IsEnvironment("Testing"))
 {
     // Testing environment: Skip Azure B2C authentication and use in-memory database
     builder.Services.AddInfrastructureServices(builder.Configuration);
+    
+    // Add JWT for testing
+    var jwtKey = builder.Configuration["Jwt:SecretKey"] ?? "your-secret-key-min-32-chars-required";
+    var key = System.Text.Encoding.ASCII.GetBytes(jwtKey);
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(key),
+                ValidateIssuer = false,
+                ValidateAudience = false
+            };
+        });
 }
 else
 {
-    // Production/Development environment: Configure Azure B2C authentication
+    // Production/Development environment: Configure both Azure B2C and JWT
     var azureB2CSettings = builder.Configuration.GetSection("AzureB2C");
+    var jwtKey = builder.Configuration["Jwt:SecretKey"] ?? "your-secret-key-min-32-chars-required";
+    var keyBytes = System.Text.Encoding.ASCII.GetBytes(jwtKey);
 
-builder.Services
-        .AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         .AddMicrosoftIdentityWebApp(azureB2CSettings)
         .EnableTokenAcquisitionToCallDownstreamApi()
-     .AddInMemoryTokenCaches();
+        .AddInMemoryTokenCaches()
+        .Services.AddAuthentication()
+        .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
+        {
+            options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(keyBytes),
+                ValidateIssuer = false,
+                ValidateAudience = false
+            };
+        });
 
     // Register infrastructure services (database, repositories, caching)
     builder.Services.AddInfrastructureServices(builder.Configuration);

@@ -35,6 +35,19 @@ public partial class User
     [MessagePack.Key(7)]
     public string? ProfileImageUrl { get; set; }
 
+    // External Authentication Providers
+    [MessagePack.Key(17)]
+    public string? FacebookId { get; set; }
+
+    [MessagePack.Key(18)]
+    public string? GoogleId { get; set; }
+
+    [MessagePack.Key(19)]
+    public string? MicrosoftId { get; set; }
+
+    [MessagePack.Key(20)]
+    public string? AuthenticationProvider { get; set; }
+
     [Required]
     [MessagePack.Key(8)]
     public DateTime CreatedAt { get; set; }

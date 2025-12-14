@@ -1,0 +1,72 @@
+? QUICK START - REDIS & POSTGRESQL NOW RUNNING
+================================================
+
+## ? STATUS: Docker Setup Complete!
+
+```
+? PostgreSQL running on localhost:5432
+? Redis running on localhost:6379
+? Both services healthy and accepting connections
+? All data persisted to Docker volumes
+```
+
+---
+
+## ?? RUN YOUR APPS NOW
+
+### Step 1: Start API (Terminal 1)
+```powershell
+cd Medhasya.Smriti.Api
+dotnet run
+```
+
+### Step 2: Start Web (Terminal 2)
+```powershell
+cd Medhasya.Smriti.Web
+dotnet run
+```
+
+### Step 3: Register (Browser)
+```
+https://localhost:7188/Account/Register
+
+First Name: John
+Last Name: Doe
+Email: john@example.com
+Password: test123
+
+Click: Create Account ?
+```
+
+---
+
+## ?? Connection Info
+
+| Service | Host | Port | Password |
+|---------|------|------|----------|
+| Redis | localhost | 6379 | medhasya_redis_password_dev |
+| PostgreSQL | localhost | 5432 | postgres |
+| Database | MedhasyaSmritiDb | - | - |
+
+---
+
+## ?? Stop Services (When Done)
+
+```powershell
+docker-compose down
+```
+
+---
+
+## ?? What's Running in Docker
+
+```
+medhasya-postgres   postgres:16-alpine   Up (healthy) ?
+medhasya-redis      redis:7-alpine       Up (healthy) ?
+```
+
+---
+
+Done! Your Redis and PostgreSQL are fully set up and running in Docker Desktop.
+
+Start the applications and test registration now! ??

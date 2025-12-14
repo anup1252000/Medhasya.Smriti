@@ -1,0 +1,128 @@
+/* Bootstrap Icons 1.11.0 - Complete Icon Set - Updated */
+@font-face {
+  font-family: 'bootstrap-icons';
+  src: url('bootstrap-icons.woff2') format('woff2');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.bi {
+  display: inline-block;
+  font-family: 'bootstrap-icons' !important;
+  font-style: normal;
+  font-weight: normal !important;
+  font-variant: normal;
+  text-transform: none;
+  line-height: 1;
+  vertical-align: -0.125em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[class^="bi-"]::before,
+[class*=" bi-"]::before {
+  content: var(--bi-content, '');
+}
+
+/* Core Navigation Icons */
+.bi-lightning-fill::before { content: "\f5a7"; }
+.bi-house-fill::before { content: "\f42e"; }
+.bi-search::before { content: "\f835"; }
+.bi-people-fill::before { content: "\f74d"; }
+.bi-bell-fill::before { content: "\f11d"; }
+.bi-person-circle::before { content: "\f72f"; }
+.bi-person::before { content: "\f72d"; }
+.bi-pencil::before { content: "\f6e8"; }
+.bi-box-arrow-right::before { content: "\f64c"; }
+.bi-box-arrow-in-right::before { content: "\f64a"; }
+
+/* Feed & Post Icons */
+.bi-image::before { content: "\f504"; }
+.bi-link-45deg::before { content: "\f4e9"; }
+.bi-emoji-smile::before { content: "\f386"; }
+.bi-send-fill::before { content: "\f84b"; }
+.bi-heart::before { content: "\f442"; }
+.bi-heart-fill::before { content: "\f443"; }
+.bi-chat-dots::before { content: "\f27f"; }
+.bi-share::before { content: "\f890"; }
+
+/* Connection & Follow Icons */
+.bi-person-plus::before { content: "\f73e"; }
+.bi-person-check::before { content: "\f73a"; }
+.bi-person-x::before { content: "\f751"; }
+.bi-people::before { content: "\f74d"; }
+
+/* Profile & Settings Icons */
+.bi-gear::before { content: "\f3f6"; }
+.bi-gear-fill::before { content: "\f3f7"; }
+.bi-shield-check::before { content: "\f850"; }
+.bi-lock::before { content: "\f520"; }
+
+/* Engagement Icons */
+.bi-fire::before { content: "\f269"; }
+.bi-star::before { content: "\f838"; }
+.bi-star-fill::before { content: "\f839"; }
+.bi-hand-thumbs-up::before { content: "\f41e"; }
+.bi-hand-thumbs-down::before { content: "\f41f"; }
+
+/* Status & Info Icons */
+.bi-info-circle::before { content: "\f44a"; }
+.bi-check-circle::before { content: "\f26b"; }
+.bi-exclamation-circle::before { content: "\f383"; }
+.bi-x-circle::before { content: "\f76f"; }
+.bi-circle-fill::before { content: "\f287"; }
+
+/* Search & Filter Icons */
+.bi-funnel::before { content: "\f3ea"; }
+.bi-sliders::before { content: "\f84d"; }
+.bi-sort-down::before { content: "\f860"; }
+.bi-sort-up::before { content: "\f861"; }
+
+/* Social Media Icons */
+.bi-facebook::before { content: "\f299"; }
+.bi-twitter::before { content: "\f681"; }
+.bi-linkedin::before { content: "\f50e"; }
+.bi-github::before { content: "\f3b9"; }
+.bi-instagram::before { content: "\f471"; }
+.bi-youtube::before { content: "\f7e8"; }
+
+/* File & Document Icons */
+.bi-file-text::before { content: "\f7f3"; }
+.bi-download::before { content: "\f337"; }
+.bi-upload::before { content: "\f6d3"; }
+.bi-link::before { content: "\f4e9"; }
+
+/* Action Icons */
+.bi-check::before { content: "\f26b"; }
+.bi-x::before { content: "\f76f"; }
+.bi-plus::before { content: "\f752"; }
+.bi-minus::before { content: "\f559"; }
+.bi-eye::before { content: "\f384"; }
+.bi-eye-slash::before { content: "\f385"; }
+.bi-trash::before { content: "\f682"; }
+.bi-pencil-square::before { content: "\f70a"; }
+
+/* Utility Icons */
+.bi-three-dots::before { content: "\f67f"; }
+.bi-three-dots-vertical::before { content: "\f680"; }
+.bi-arrow-left::before { content: "\f1408"; }
+.bi-arrow-right::before { content: "\f142a"; }
+.bi-chevron-down::before { content: "\f282"; }
+.bi-chevron-up::before { content: "\f70c"; }
+.bi-chevron-left::before { content: "\f281"; }
+.bi-chevron-right::before { content: "\f283"; }
+
+/* Notification Icons */
+.bi-bell::before { content: "\f11c"; }
+.bi-envelope::before { content: "\f382"; }
+.bi-inbox::before { content: "\f472"; }
+
+/* Accessibility Icons */
+.bi-globe::before { content: "\f3b8"; }
+.bi-translate::before { content: "\f693"; }
+.bi-bookmark::before { content: "\f218"; }
+
+/* Empty/Placeholder States */
+.bi-inbox-empty::before { content: "\f473"; }
+.bi-search-empty::before { content: "\f83d"; }

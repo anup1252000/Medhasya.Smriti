@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations.Schema;
 using MessagePack;
 
 namespace Medhasya.Smriti.Domain.Entities;
@@ -33,8 +34,10 @@ public class Follow
 
     // Navigation Properties
     [IgnoreMember]
+    [ForeignKey("FollowerId")]
     public User Follower { get; set; } = null!;
 
     [IgnoreMember]
+    [ForeignKey("FollowingId")]
     public User Following { get; set; } = null!;
 }

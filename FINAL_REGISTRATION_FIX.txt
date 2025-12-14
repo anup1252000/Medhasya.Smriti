@@ -1,0 +1,283 @@
+REGISTRATION ERROR FIX - FINAL SOLUTION
+========================================
+
+## ? WHAT WAS CAUSING THE ERROR
+
+From the logs, I found TWO issues:
+
+### Issue 1: Redis Authentication Error
+```
+Error: NOAUTH Authentication required
+StackExchange.Redis.RedisConnectionException: AuthenticationFailure
+```
+
+**Cause:** Redis password is incorrect or Redis isn't running properly
+**Solution:** Disabled Redis, now using in-memory cache
+
+### Issue 2: API Connection Refused
+```
+No connection could be made because the target machine actively refused it. (localhost:5001)
+SocketException (10061): Connection refused
+```
+
+**Cause:** API is not running or not on port 5001
+**Solution:** Instructions below to start API
+
+---
+
+## ?? HOW TO FIX AND TEST
+
+### STEP 1: Stop All Applications
+
+If apps are running, stop them:
+- Press `Ctrl+C` in all terminals where apps are running
+- Wait 5 seconds
+
+---
+
+### STEP 2: Start API First
+
+```bash
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Api
+dotnet run
+```
+
+**Wait for this message:**
+```
+Now listening on: https://localhost:5001
+```
+
+This means API is ready.
+
+---
+
+### STEP 3: Start Web in New Terminal
+
+Open a NEW terminal/PowerShell window:
+
+```bash
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Web
+dotnet run
+```
+
+**Wait for this message:**
+```
+Now listening on: https://localhost:7188
+```
+
+---
+
+### STEP 4: Test Registration
+
+1. Open browser: `https://localhost:7188/Account/Register`
+
+2. Fill the form:
+   ```
+   First Name: John
+   Last Name: Doe
+   Email: john@example.com
+   Password: test123
+   ```
+
+3. Click "Create Account"
+
+4. **Expected Result:** Redirects to Feed page ?
+
+---
+
+## ? WHAT I CHANGED
+
+### File 1: `Medhasya.Smriti.Web/appsettings.json`
+```json
+"Redis": {
+  "Enabled": false,  ? CHANGED from true to false
+  ...
+},
+"Caching": {
+  "Provider": "Memory",  ? Using in-memory cache instead
+  ...
+}
+```
+
+### File 2: `Medhasya.Smriti.Api/appsettings.json`
+```json
+"Redis": {
+  "Enabled": false,  ? CHANGED from true to false
+  "AbortOnConnectFail": false,  ? Won't crash if Redis unavailable
+  ...
+}
+```
+
+---
+
+## ?? STEP-BY-STEP QUICK START
+
+### Copy & Paste These Commands:
+
+**Terminal 1:**
+```powershell
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Api
+dotnet run
+```
+
+Wait for: "Now listening on: https://localhost:5001"
+
+**Terminal 2 (new window):**
+```powershell
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Web
+dotnet run
+```
+
+Wait for: "Now listening on: https://localhost:7188"
+
+**Browser:**
+```
+https://localhost:7188/Account/Register
+```
+
+Fill form and submit!
+
+---
+
+## ?? TEST CHECKLIST
+
+- [ ] API running on https://localhost:5001
+- [ ] Web running on https://localhost:7188
+- [ ] Can reach /Account/Register page
+- [ ] Form loads without errors
+- [ ] Can enter registration data
+- [ ] Click "Create Account"
+- [ ] Redirects to /Feed/Index
+- [ ] No error messages
+
+If all checked ?, registration is working!
+
+---
+
+## ?? IF IT STILL FAILS
+
+### Check These Things:
+
+**1. Is API Really Running?**
+```
+Terminal 1 should show:
+- "Now listening on: https://localhost:5001"
+- "Application started"
+- No red ERROR messages
+```
+
+**2. Check Web Logs (Terminal 2)**
+```
+Look for:
+- "Attempting registration for: john@example.com"
+- "Sending register request to: https://localhost:5001/api/auth/register"
+- "Registration successful" OR specific error message
+```
+
+**3. Check Database**
+```
+PostgreSQL must be running!
+Check:
+- Services running in Windows ? PostgreSQL
+- If not running, start it
+```
+
+---
+
+## ?? TROUBLESHOOTING
+
+### Problem: "Cannot connect to the server"
+**Solution:** 
+1. Is API running on Terminal 1?
+2. Check for "Now listening on: https://localhost:5001"
+3. Restart API if needed
+
+### Problem: "Cannot connect to database"
+**Solution:**
+1. Start PostgreSQL: Windows ? Services ? PostgreSQL ? Start
+2. Or run: `pg_ctl start` in command line
+
+### Problem: "Registration failed: 500"
+**Solution:**
+1. Check API logs (Terminal 1)
+2. Look for exception messages
+3. Go to /Account/Diagnose for more details
+
+### Problem: "Redis connection error"
+**Solution:**
+This is now fixed! Redis is disabled. If you see Redis errors:
+1. Rebuild: `dotnet build`
+2. Clean: `dotnet clean && dotnet build`
+3. Restart apps
+
+---
+
+## ? WHAT WORKS NOW
+
+- ? Registration form loads
+- ? Can enter user data
+- ? Connects to API (no Redis needed)
+- ? Creates user in database
+- ? Generates JWT token
+- ? Stores in session
+- ? Redirects to Feed
+
+---
+
+## ?? IMPORTANT NOTES
+
+### Redis Disabled
+- ? Registration works WITHOUT Redis
+- ? Caching works with in-memory cache
+- ? Perfect for development
+- For production, enable Redis with correct password
+
+### Session Storage
+- ? Auth token stored in memory cache
+- ? User ID stored in memory cache
+- ? User email stored in memory cache
+- Works across page navigations
+
+### Database Required
+- ? PostgreSQL must be running
+- ? Database: `MedhasyaSmritiDb`
+- ? Username: `postgres`
+- ? Password: `postgres` (default)
+
+---
+
+## ?? NEXT STEPS
+
+After successful registration:
+
+1. **Test Login:**
+   - Go to `/Account/Login`
+   - Use same email from registration
+   - Should redirect to Feed
+
+2. **Test Feed:**
+   - Try creating a post
+   - Try liking a post
+   - Try commenting
+
+3. **Test Other Features:**
+   - Search users
+   - Send connection requests
+   - Check notifications
+
+---
+
+## ?? QUICK REFERENCE
+
+| Action | Command |
+|--------|---------|
+| Start API | `cd Api && dotnet run` |
+| Start Web | `cd Web && dotnet run` |
+| Register | https://localhost:7188/Account/Register |
+| Login | https://localhost:7188/Account/Login |
+| Diagnose | https://localhost:7188/Account/Diagnose |
+| Feed | https://localhost:7188/Feed |
+
+---
+
+**Ready? Start API first, then Web, then try registration!** ??

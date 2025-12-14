@@ -1,0 +1,147 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Login";
+    var facebookConfigured = !string.IsNullOrEmpty(Model.FacebookAppId) && !Model.FacebookAppId.StartsWith("${");
+    var googleConfigured = !string.IsNullOrEmpty(Model.GoogleClientId) && !Model.GoogleClientId.StartsWith("${");
+    var b2cConfigured = !string.IsNullOrEmpty(Model.AzureB2CClientSecret) && !Model.AzureB2CClientSecret.StartsWith("${");
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="card shadow-lg border-0">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <img src="~/img/medhasya-logo.svg" alt="Medhasya" width="48" height="48" class="mb-3">
+                        <h2 class="fw-bold">Medhasya</h2>
+                        <p class="text-muted">Professional Social Network</p>
+                    </div>
+
+                    @if (TempData.ContainsKey("error"))
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <strong>Error!</strong> @TempData["error"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    @if (!ModelState.IsValid)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <strong>Login Failed!</strong>
+                            @foreach (var modelState in ModelState.Values)
+                            {
+                                @foreach (var error in modelState.Errors)
+                                {
+                                    <div>@error.ErrorMessage</div>
+                                }
+                            }
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+
+                    <!-- Azure B2C Sign In -->
+                    @if (b2cConfigured)
+                    {
+                        <form method="post" asp-page-handler="B2C" class="mb-3">
+                            <button type="submit" class="btn btn-primary w-100 d-flex align-items-center justify-content-center gap-2">
+                                <i class="bi bi-windows"></i> Sign in with Microsoft
+                            </button>
+                        </form>
+                    }
+
+                    <div class="d-grid gap-2 mb-4">
+                        <!-- Facebook Sign In -->
+                        @if (facebookConfigured)
+                        {
+                            <form method="post" asp-page-handler="Facebook" class="d-grid">
+                                <button type="submit" class="btn btn-light border d-flex align-items-center justify-content-center gap-2">
+                                    <i class="bi bi-facebook" style="color: #1877f2;"></i> Facebook
+                                </button>
+                            </form>
+                        }
+
+                        <!-- Google Sign In -->
+                        @if (googleConfigured)
+                        {
+                            <form method="post" asp-page-handler="Google" class="d-grid">
+                                <button type="submit" class="btn btn-light border d-flex align-items-center justify-content-center gap-2">
+                                    <i class="bi bi-google" style="color: #ea4335;"></i> Google
+                                </button>
+                            </form>
+                        }
+                    </div>
+
+                    @if (facebookConfigured || googleConfigured || b2cConfigured)
+                    {
+                        <div class="position-relative mb-4">
+                            <hr class="my-2">
+                            <div class="position-absolute top-50 start-50 translate-middle bg-white px-2">
+                                <small class="text-muted">Or continue with email</small>
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Email/Password Login -->
+                    <form method="post">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" class="form-control" 
+                                   id="email" name="email" asp-for="Email" required autocomplete="email"
+                                   placeholder="name@example.com">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="password" name="password" 
+                                   asp-for="Password" required autocomplete="current-password"
+                                   placeholder="••••••••">
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="rememberMe" name="rememberMe">
+                            <label class="form-check-label" for="rememberMe">
+                                Remember me
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 mb-3 fw-bold">
+                            <i class="bi bi-box-arrow-in-right"></i> Sign In
+                        </button>
+                    </form>
+
+                    <hr>
+
+                    <p class="text-center text-muted mb-3">
+                        Don't have an account? 
+                        <a href="/Account/Register" class="fw-bold text-decoration-none text-primary">Sign up for free</a>
+                    </p>
+
+                    <p class="text-center text-muted small">
+                        <a href="/Account/Diagnose" class="text-decoration-none text-muted">
+                            <i class="bi bi-question-circle"></i> Having trouble signing in?
+                        </a>
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-4 text-center text-muted small">
+                <p class="mb-1">This site is protected by reCAPTCHA and the Google</p>
+                <p><a href="#" class="text-muted text-decoration-none">Privacy Policy</a> and <a href="#" class="text-muted text-decoration-none">Terms of Service</a> apply.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .btn-light:hover {
+        background-color: #f8f9fa;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+    
+    .position-relative .bg-white {
+        font-size: 0.85rem;
+    }
+</style>

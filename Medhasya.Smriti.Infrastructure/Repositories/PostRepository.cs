@@ -110,29 +110,30 @@ throw new ArgumentException("UserId cannot be empty", nameof(userId));
     public async Task<IReadOnlyList<Post>> GetFeedForUserAsync(Guid userId, int page = 1, int pageSize = 10)
     {
         if (userId == Guid.Empty)
-         throw new ArgumentException("UserId cannot be empty", nameof(userId));
+            throw new ArgumentException("UserId cannot be empty", nameof(userId));
 
-      if (page < 1) page = 1;
-   if (pageSize < 1) pageSize = 10;
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
 
-    var cacheKey = $"{CacheKeyPrefix}Feed_{userId}_Page_{page}_Size_{pageSize}";
+        var cacheKey = $"{CacheKeyPrefix}Feed_{userId}_Page_{page}_Size_{pageSize}";
         return await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-         entry.SetAbsoluteExpiration(TimeSpan.FromMinutes(2));
-   entry.SetPriority(CacheItemPriority.Normal);
+            entry.SetAbsoluteExpiration(TimeSpan.FromMinutes(2));
+            entry.SetPriority(CacheItemPriority.Normal);
 
             return await _dbSet
-              .Where(p => p.UserId == userId || 
-      p.User.Connections.Any(c => 
-       (c.RequesterId == userId || c.ReceiverId == userId) && 
-     c.Status == ConnectionStatus.Accepted))
-   .Include(p => p.User)
-          .Include(p => p.Comments.Take(5))
-  .Include(p => p.Likes)
-         .OrderByDescending(p => p.CreatedAt)
-              .Skip((page - 1) * pageSize)
-      .Take(pageSize)
-  .AsNoTracking()
+                .Where(p => p.UserId == userId || 
+                    p.User.Connections.Any(c => 
+                        (c.RequesterId == userId || c.ReceiverId == userId) && 
+                        c.Status == ConnectionStatus.Accepted))
+                .Include(p => p.User)
+                .Include(p => p.Comments.Take(5))
+                .Include(p => p.Likes)
+                .AsSplitQuery()
+                .OrderByDescending(p => p.CreatedAt)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .AsNoTracking()
                 .ToListAsync();
         });
     }

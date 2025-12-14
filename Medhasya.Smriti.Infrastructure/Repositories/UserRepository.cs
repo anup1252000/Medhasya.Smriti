@@ -18,19 +18,19 @@ public class UserRepository : GenericRepository<User>, IUserRepository
     {
     }
 
-    public async Task<User?> GetByEmailAsync(string email)
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-      if (string.IsNullOrWhiteSpace(email))
-        throw new ArgumentException("Email cannot be empty", nameof(email));
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email cannot be empty", nameof(email));
 
-  var cacheKey = $"{CacheKeyPrefix}Email_{email.ToLowerInvariant()}";
-    return await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        var cacheKey = $"{CacheKeyPrefix}Email_{email.ToLowerInvariant()}";
+        return await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-     entry.SetAbsoluteExpiration(CacheDuration);
+            entry.SetAbsoluteExpiration(CacheDuration);
             entry.SetPriority(CacheItemPriority.High);
-  
+            
             return await _dbSet
-      .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower(), cancellationToken);
         });
     }
 

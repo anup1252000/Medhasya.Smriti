@@ -1,0 +1,58 @@
+<!-- Right Sidebar - Trending & Recommendations -->
+<div class="card mb-4">
+    <div class="card-header">
+     <i class="bi bi-fire"></i> Trending Now
+   </div>
+  <div class="card-body p-0">
+        @for (int i = 0; i < 4; i++)
+  {
+      <div class="p-3 border-bottom" style="cursor: pointer;" onclick="window.location.href='/Search?q=Trend@(i)'">
+    <div class="d-flex align-items-center justify-content-between">
+   <div>
+          <p class="mb-1 fw-600">#Trend@(i)</p>
+        <small class="text-muted">@((i + 1) * 1000)k posts</small>
+    </div>
+            </div>
+         </div>
+ }
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+    <i class="bi bi-graph-up"></i> Top Hashtags
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+      @foreach (var hashtag in new[] { "#Innovation", "#TechTrends", "#Networking", "#Growth", "#Startup", "#Leadership" })
+      {
+        <a href="/Search?q=@hashtag" class="badge badge-primary">
+     @hashtag
+     </a>
+}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+    <i class="bi bi-bookmark-star"></i> Popular Posts
+    </div>
+    <div class="card-body p-0">
+        @for (int i = 0; i < 3; i++)
+        {
+     <div class="p-3 border-bottom">
+   <small class="text-muted">Posted 2 hours ago</small>
+      <p class="mb-1 small">This is a popular post that's trending right now...</p>
+  <div class="d-flex gap-2">
+           <small class="text-muted">
+    <i class="bi bi-heart"></i> @((i + 1) * 234)
+         </small>
+                  <small class="text-muted">
+            <i class="bi bi-chat"></i> @((i + 1) * 45)
+       </small>
+     </div>
+            </div>
+        }
+    </div>
+</div>

@@ -5,7 +5,7 @@ namespace Medhasya.Smriti.Application.Repositories;
 
 public interface IUserRepository : IRepository<User>
 {
-    Task<User?> GetByEmailAsync(string email);
+    Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
 
     Task<(IReadOnlyList<User> Items, int Total)> SearchPeopleAsync(PeopleSearchFilter filter);
 

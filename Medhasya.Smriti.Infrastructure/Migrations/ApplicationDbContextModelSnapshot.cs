@@ -185,7 +185,17 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UserId1")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("UserId1");
 
                     b.HasIndex("FollowerId", "FollowingId")
                         .IsUnique();
@@ -285,6 +295,9 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                     b.Property<string>("MediaUrl")
                         .HasColumnType("text");
 
+                    b.Property<int>("ShareCount")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -322,6 +335,9 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                     b.Property<string>("About")
                         .HasColumnType("text");
 
+                    b.Property<string>("AuthenticationProvider")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -329,8 +345,14 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("FacebookId")
+                        .HasColumnType("text");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("GoogleId")
                         .HasColumnType("text");
 
                     b.Property<string>("Headline")
@@ -341,6 +363,9 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Location")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MicrosoftId")
                         .HasColumnType("text");
 
                     b.Property<string>("ProfileImageUrl")
@@ -450,6 +475,14 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Medhasya.Smriti.Domain.Entities.User", null)
+                        .WithMany("Followers")
+                        .HasForeignKey("UserId");
+
+                    b.HasOne("Medhasya.Smriti.Domain.Entities.User", null)
+                        .WithMany("Following")
+                        .HasForeignKey("UserId1");
+
                     b.Navigation("Follower");
 
                     b.Navigation("Following");
@@ -533,6 +566,10 @@ namespace Medhasya.Smriti.Infrastructure.Migrations
                     b.Navigation("Education");
 
                     b.Navigation("Experiences");
+
+                    b.Navigation("Followers");
+
+                    b.Navigation("Following");
 
                     b.Navigation("Posts");
                 });

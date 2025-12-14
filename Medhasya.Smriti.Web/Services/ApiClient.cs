@@ -1,0 +1,677 @@
+using Medhasya.Smriti.Web.Models.Dtos;
+using System.Text;
+using System.Text.Json;
+
+namespace Medhasya.Smriti.Web.Services;
+
+/// <summary>
+/// HTTP Client implementation for API communication
+/// Handles all REST API calls to the backend with proper error handling and logging
+/// </summary>
+public class ApiClient : IApiClient
+{
+    private readonly HttpClient _httpClient;
+    private readonly ILogger<ApiClient> _logger;
+    private readonly IConfiguration _configuration;
+    private const int MaxRetries = 3;
+    private const int InitialDelayMs = 100;
+
+    // Internal DTO to match API response format
+    private class ApiPostDto
+    {
+        public Guid Id { get; set; }
+        public Guid UserId { get; set; }
+        public string UserName { get; set; } = string.Empty;
+        public string? UserProfileImage { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public string? MediaUrl { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        public int CommentsCount { get; set; }
+        public int LikesCount { get; set; }
+        public bool IsLikedByCurrentUser { get; set; }
+    }
+
+    public ApiClient(HttpClient httpClient, ILogger<ApiClient> logger, IConfiguration configuration)
+    {
+  _httpClient = httpClient;
+        _logger = logger;
+     _configuration = configuration;
+    }
+
+    /// <summary>
+    /// Maps API PostDto to Web PostDto
+    /// </summary>
+    private static PostDto MapApiPostDtoToWebPostDto(ApiPostDto apiPost)
+    {
+        return new PostDto
+        {
+            Id = apiPost.Id,
+            UserId = apiPost.UserId,
+            Content = apiPost.Content,
+            ImageUrl = apiPost.MediaUrl,
+            CreatedAt = apiPost.CreatedAt,
+            UpdatedAt = apiPost.UpdatedAt,
+            LikeCount = apiPost.LikesCount,
+            CommentCount = apiPost.CommentsCount,
+            IsLikedByUser = apiPost.IsLikedByCurrentUser,
+            ShareCount = 0,
+            User = string.IsNullOrEmpty(apiPost.UserName) ? null : new UserDto
+            {
+                Id = apiPost.UserId,
+                FirstName = apiPost.UserName.Split(' ')[0],
+                LastName = apiPost.UserName.Contains(' ') ? string.Join(" ", apiPost.UserName.Split(' ').Skip(1)) : string.Empty,
+                ProfileImageUrl = apiPost.UserProfileImage
+            },
+            Comments = new List<CommentDto>()
+        };
+    }
+
+    #region Helper Methods
+
+    private async Task<T> GetAsync<T>(string endpoint)
+ {
+        try
+        {
+            _logger.LogInformation("GET request: {Endpoint}", endpoint);
+      var response = await _httpClient.GetAsync(endpoint);
+            
+            if (!response.IsSuccessStatusCode)
+   {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("GET failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+  throw new HttpRequestException($"Request failed: {response.StatusCode}");
+     }
+
+ var content = await response.Content.ReadAsStringAsync();
+            if (string.IsNullOrEmpty(content))
+         {
+  _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+        return default(T);
+            }
+
+  var result = JsonSerializer.Deserialize<T>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+     _logger.LogInformation("GET successful: {Endpoint}", endpoint);
+        return result;
+        }
+        catch (HttpRequestException ex)
+        {
+       _logger.LogError(ex, "HTTP error fetching {Endpoint}", endpoint);
+            throw;
+        }
+        catch (JsonException ex)
+        {
+          _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
+       throw;
+        }
+   catch (Exception ex)
+    {
+      _logger.LogError(ex, "Unexpected error fetching {Endpoint}", endpoint);
+     throw;
+        }
+    }
+
+    private async Task<T> PostAsync<T>(string endpoint, object data)
+    {
+      try
+        {
+            _logger.LogInformation("POST request: {Endpoint}", endpoint);
+          var json = JsonSerializer.Serialize(data);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            
+      var response = await _httpClient.PostAsync(endpoint, content);
+            
+            if (!response.IsSuccessStatusCode)
+ {
+            var errorContent = await response.Content.ReadAsStringAsync();
+       _logger.LogError("POST failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+         throw new HttpRequestException($"Request failed: {response.StatusCode}");
+  }
+
+      var responseContent = await response.Content.ReadAsStringAsync();
+          if (string.IsNullOrEmpty(responseContent))
+            {
+        _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+  return default(T);
+     }
+
+   var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+       _logger.LogInformation("POST successful: {Endpoint}", endpoint);
+  return result;
+        }
+        catch (HttpRequestException ex)
+        {
+        _logger.LogError(ex, "HTTP error posting to {Endpoint}", endpoint);
+    throw;
+ }
+        catch (JsonException ex)
+ {
+          _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
+       throw;
+        }
+  catch (Exception ex)
+ {
+   _logger.LogError(ex, "Unexpected error posting to {Endpoint}", endpoint);
+     throw;
+        }
+    }
+
+    private async Task<T> PutAsync<T>(string endpoint, object data)
+    {
+        try
+  {
+          _logger.LogInformation("PUT request: {Endpoint}", endpoint);
+    var json = JsonSerializer.Serialize(data);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+            
+            var response = await _httpClient.PutAsync(endpoint, content);
+   
+            if (!response.IsSuccessStatusCode)
+         {
+                var errorContent = await response.Content.ReadAsStringAsync();
+          _logger.LogError("PUT failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+          throw new HttpRequestException($"Request failed: {response.StatusCode}");
+          }
+
+            var responseContent = await response.Content.ReadAsStringAsync();
+            if (string.IsNullOrEmpty(responseContent))
+            {
+         _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+              return default(T);
+        }
+
+          var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+   _logger.LogInformation("PUT successful: {Endpoint}", endpoint);
+      return result;
+        }
+     catch (HttpRequestException ex)
+    {
+     _logger.LogError(ex, "HTTP error putting to {Endpoint}", endpoint);
+    throw;
+        }
+     catch (JsonException ex)
+     {
+            _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
+            throw;
+    }
+      catch (Exception ex)
+    {
+            _logger.LogError(ex, "Unexpected error putting to {Endpoint}", endpoint);
+      throw;
+    }
+    }
+
+    private async Task DeleteAsync(string endpoint)
+    {
+        try
+        {
+          _logger.LogInformation("DELETE request: {Endpoint}", endpoint);
+            var response = await _httpClient.DeleteAsync(endpoint);
+            
+      if (!response.IsSuccessStatusCode)
+        {
+      var errorContent = await response.Content.ReadAsStringAsync();
+       _logger.LogError("DELETE failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+                throw new HttpRequestException($"Request failed: {response.StatusCode}");
+            }
+
+            _logger.LogInformation("DELETE successful: {Endpoint}", endpoint);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "HTTP error deleting {Endpoint}", endpoint);
+            throw;
+        }
+        catch (Exception ex)
+        {
+   _logger.LogError(ex, "Unexpected error deleting {Endpoint}", endpoint);
+  throw;
+        }
+    }
+
+    #endregion
+
+  #region Posts
+
+    public async Task<IEnumerable<PostDto>> GetFeedAsync(int pageNumber = 1, int pageSize = 20, Guid? userId = null)
+    {
+        if (userId == null || userId == Guid.Empty)
+        {
+            throw new ArgumentException("UserId is required to fetch feed", nameof(userId));
+        }
+        var endpoint = $"/api/posts/feed/{userId}?pageNumber={pageNumber}&pageSize={pageSize}";
+        var result = await GetAsync<IEnumerable<ApiPostDto>>(endpoint);
+        
+        if (result == null)
+        {
+            return new List<PostDto>();
+        }
+        
+        return result.Select(MapApiPostDtoToWebPostDto).ToList();
+    }
+
+    public async Task<PostDto> GetPostAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}";
+        var apiPost = await GetAsync<ApiPostDto>(endpoint);
+        return apiPost != null ? MapApiPostDtoToWebPostDto(apiPost) : new PostDto();
+    }
+
+    public async Task<PostDto> CreatePostAsync(string content, Guid userId)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("UserId is required to create a post", nameof(userId));
+        }
+        
+        // Process content to convert URLs to clickable links
+        var processedContent = ProcessContentForDisplay(content);
+        
+        var endpoint = $"/api/posts?userId={userId}";
+        var data = new { content = processedContent };
+        var postId = await PostAsync<Guid>(endpoint, data);
+        
+        if (postId == Guid.Empty)
+        {
+            return new PostDto();
+        }
+        
+        // Fetch the created post details
+        return await GetPostAsync(postId);
+    }
+
+    public async Task<PostDto> CreatePostWithImageAsync(string content, Guid userId, Stream imageStream, string fileName)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("UserId is required to create a post", nameof(userId));
+        }
+
+        try
+        {
+            _logger.LogInformation("Creating post with image for user {UserId}", userId);
+            
+            using var formData = new MultipartFormDataContent();
+            
+            // Add content
+            var processedContent = ProcessContentForDisplay(content);
+            formData.Add(new StringContent(processedContent), "content");
+            
+            // Add image
+            var streamContent = new StreamContent(imageStream);
+            streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(GetMimeType(fileName));
+            formData.Add(streamContent, "image", fileName);
+            
+            var endpoint = $"/api/posts/with-image?userId={userId}";
+            var response = await _httpClient.PostAsync(endpoint, formData);
+            
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("POST with image failed: {StatusCode} - {Error}", response.StatusCode, errorContent);
+                throw new HttpRequestException($"Request failed: {response.StatusCode}");
+            }
+            
+            var responseContent = await response.Content.ReadAsStringAsync();
+            var postId = JsonSerializer.Deserialize<Guid>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            
+            if (postId == Guid.Empty)
+            {
+                return new PostDto();
+            }
+            
+            return await GetPostAsync(postId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating post with image");
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Process content to convert URLs to clickable links and handle image placeholders
+    /// </summary>
+    private static string ProcessContentForDisplay(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return content;
+        
+        // Convert URLs to clickable links
+        var urlPattern = @"(https?://[^\s<]+)";
+        content = System.Text.RegularExpressions.Regex.Replace(content, urlPattern, 
+            "<a href=\"$1\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"post-link\">$1</a>");
+        
+        // Remove image placeholders (they should be handled separately via ImageUrl)
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"??\s*\[Image:[^\]]+\]", "");
+        
+        // Convert newlines to <br> for HTML display
+        content = content.Replace("\n", "<br/>");
+        
+        return content.Trim();
+    }
+
+    private static string GetMimeType(string fileName)
+    {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        return extension switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
+    }
+
+    public async Task<PostDto> UpdatePostAsync(Guid postId, string content)
+    {
+        var endpoint = $"/api/posts/{postId}";
+        var processedContent = ProcessContentForDisplay(content);
+        var data = new { content = processedContent };
+        var apiPost = await PutAsync<ApiPostDto>(endpoint, data);
+        return apiPost != null ? MapApiPostDtoToWebPostDto(apiPost) : new PostDto();
+    }
+
+    public async Task DeletePostAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}";
+        await DeleteAsync(endpoint);
+    }
+
+    #endregion
+
+    #region Likes
+
+    public async Task<Guid> LikePostAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}/like";
+        await PostAsync<object>(endpoint, new { });
+        return postId;
+    }
+
+    public async Task UnlikePostAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}/unlike";
+        await DeleteAsync(endpoint);
+    }
+
+    public async Task<int> GetPostLikeCountAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}/like-count";
+        return await GetAsync<int>(endpoint);
+    }
+
+    public async Task<bool> IsPostLikedByUserAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}/is-liked";
+        return await GetAsync<bool>(endpoint);
+    }
+
+    #endregion
+
+    #region Comments
+
+    public async Task<IEnumerable<CommentDto>> GetPostCommentsAsync(Guid postId)
+    {
+        var endpoint = $"/api/posts/{postId}/comments";
+        var result = await GetAsync<IEnumerable<CommentDto>>(endpoint);
+        return result ?? new List<CommentDto>();
+    }
+
+    public async Task<CommentDto> GetCommentAsync(Guid commentId)
+    {
+        var endpoint = $"/api/comments/{commentId}";
+        return await GetAsync<CommentDto>(endpoint);
+    }
+
+    public async Task<CommentDto> CreateCommentAsync(Guid postId, string content)
+    {
+        var endpoint = "/api/comments";
+        var data = new { postId, content };
+        return await PostAsync<CommentDto>(endpoint, data);
+    }
+
+    public async Task<CommentDto> UpdateCommentAsync(Guid commentId, string content)
+    {
+        var endpoint = $"/api/comments/{commentId}";
+        var data = new { content };
+        return await PutAsync<CommentDto>(endpoint, data);
+    }
+
+    public async Task DeleteCommentAsync(Guid commentId)
+    {
+        var endpoint = $"/api/comments/{commentId}";
+        await DeleteAsync(endpoint);
+    }
+
+    #endregion
+
+    #region Users
+
+    public async Task<UserDto> GetCurrentUserAsync()
+    {
+        var endpoint = "/api/users/me";
+        return await GetAsync<UserDto>(endpoint);
+    }
+
+    public async Task<UserDto> GetUserAsync(Guid userId)
+    {
+        var endpoint = $"/api/users/{userId}";
+        return await GetAsync<UserDto>(endpoint);
+    }
+
+    public async Task<UserDto> UpdateUserAsync(UserDto user)
+    {
+        var endpoint = $"/api/users/{user.Id}";
+        return await PutAsync<UserDto>(endpoint, user);
+    }
+
+    public async Task<IEnumerable<UserDto>> SearchUsersAsync(string query, int pageNumber = 1, int pageSize = 20)
+    {
+        var endpoint = $"/api/users/search?query={Uri.EscapeDataString(query)}&pageNumber={pageNumber}&pageSize={pageSize}";
+        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+        return result ?? new List<UserDto>();
+    }
+
+    #endregion
+
+    #region Connections
+
+    public async Task<IEnumerable<ConnectionDto>> GetUserConnectionsAsync(Guid userId)
+    {
+        var endpoint = $"/api/connections/{userId}";
+        var result = await GetAsync<IEnumerable<ConnectionDto>>(endpoint);
+        return result ?? new List<ConnectionDto>();
+    }
+
+    public async Task<IEnumerable<ConnectionDto>> GetConnectionsAsync(Guid userId)
+    {
+        return await GetUserConnectionsAsync(userId);
+    }
+
+    public async Task<IEnumerable<ConnectionDto>> GetPendingRequestsAsync()
+    {
+        var endpoint = "/api/connections/pending";
+        var result = await GetAsync<IEnumerable<ConnectionDto>>(endpoint);
+        return result ?? new List<ConnectionDto>();
+    }
+
+    public async Task<IEnumerable<ConnectionDto>> GetPendingConnectionsAsync(Guid userId)
+    {
+        var endpoint = $"/api/connections/{userId}/pending";
+        var result = await GetAsync<IEnumerable<ConnectionDto>>(endpoint);
+        return result ?? new List<ConnectionDto>();
+    }
+
+    public async Task<IEnumerable<UserDto>> GetConnectionSuggestionsAsync(Guid userId)
+    {
+        var endpoint = $"/api/connections/{userId}/suggestions";
+        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+        return result ?? new List<UserDto>();
+    }
+
+    public async Task<IEnumerable<UserDto>> GetRecommendedConnectionsAsync()
+    {
+        var endpoint = "/api/connections/recommended";
+        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+        return result ?? new List<UserDto>();
+    }
+
+    public async Task<string> CheckConnectionStatusAsync(Guid targetUserId)
+    {
+        var endpoint = $"/api/connections/status/{targetUserId}";
+        return await GetAsync<string>(endpoint) ?? "none";
+    }
+
+    public async Task SendConnectionRequestAsync(Guid targetUserId)
+    {
+        var endpoint = "/api/connections/request";
+        await PostAsync<object>(endpoint, new { targetUserId });
+    }
+
+    public async Task AcceptConnectionRequestAsync(Guid connectionId)
+    {
+        var endpoint = $"/api/connections/{connectionId}/accept";
+        await PostAsync<object>(endpoint, new { });
+    }
+
+    public async Task DeclineConnectionRequestAsync(Guid connectionId)
+    {
+        var endpoint = $"/api/connections/{connectionId}/decline";
+        await PostAsync<object>(endpoint, new { });
+    }
+
+    public async Task RemoveConnectionAsync(Guid connectionId)
+    {
+        var endpoint = $"/api/connections/{connectionId}";
+        await DeleteAsync(endpoint);
+    }
+
+    #endregion
+
+    #region Follows
+
+    public async Task FollowUserAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}";
+        await PostAsync<object>(endpoint, new { });
+    }
+
+    public async Task UnfollowUserAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}";
+        await DeleteAsync(endpoint);
+    }
+
+    public async Task<IEnumerable<UserDto>> GetFollowersAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}/followers";
+        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+        return result ?? new List<UserDto>();
+    }
+
+    public async Task<IEnumerable<UserDto>> GetFollowingAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}/following";
+        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+        return result ?? new List<UserDto>();
+    }
+
+    public async Task<bool> IsFollowingAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}/is-following";
+        return await GetAsync<bool>(endpoint);
+    }
+
+    public async Task<(int followers, int following)> GetFollowCountsAsync(Guid userId)
+    {
+        var endpoint = $"/api/follows/{userId}/counts";
+        var result = await GetAsync<dynamic>(endpoint);
+        return (0, 0);
+    }
+
+    #endregion
+
+    #region Notifications
+
+    public async Task<IEnumerable<NotificationDto>> GetNotificationsAsync(int pageNumber = 1, int pageSize = 20)
+    {
+        var endpoint = $"/api/notifications?pageNumber={pageNumber}&pageSize={pageSize}";
+        var result = await GetAsync<IEnumerable<NotificationDto>>(endpoint);
+        return result ?? new List<NotificationDto>();
+    }
+
+    public async Task<int> GetUnreadCountAsync()
+    {
+        var endpoint = "/api/notifications/unread-count";
+        return await GetAsync<int>(endpoint);
+    }
+
+    public async Task MarkAsReadAsync(Guid notificationId)
+    {
+        var endpoint = $"/api/notifications/{notificationId}/mark-as-read";
+        await PostAsync<object>(endpoint, new { });
+    }
+
+    public async Task MarkAllAsReadAsync()
+    {
+        var endpoint = "/api/notifications/mark-all-as-read";
+        await PostAsync<object>(endpoint, new { });
+    }
+
+    public async Task DeleteNotificationAsync(Guid notificationId)
+    {
+        var endpoint = $"/api/notifications/{notificationId}";
+        await DeleteAsync(endpoint);
+    }
+
+    #endregion
+
+    #region Search
+
+    public async Task<SearchResultsDto> SearchAsync(string query, string[] filters = null, int pageNumber = 1, int pageSize = 20)
+    {
+        var endpoint = $"/api/search?query={Uri.EscapeDataString(query)}&pageNumber={pageNumber}&pageSize={pageSize}";
+        return await GetAsync<SearchResultsDto>(endpoint);
+    }
+
+    public async Task<IEnumerable<string>> GetTrendingTopicsAsync()
+    {
+        var endpoint = "/api/search/trending-topics";
+        var result = await GetAsync<IEnumerable<string>>(endpoint);
+        return result ?? new List<string>();
+    }
+
+    public async Task<IEnumerable<string>> GetTrendingHashtagsAsync()
+    {
+        var endpoint = "/api/search/trending-hashtags";
+        var result = await GetAsync<IEnumerable<string>>(endpoint);
+        return result ?? new List<string>();
+    }
+
+    #endregion
+
+    #region Health
+
+    public async Task<bool> HealthCheckAsync()
+    {
+        try
+        {
+            _logger.LogInformation("Performing health check");
+            var endpoint = "/health";
+            var response = await _httpClient.GetAsync(endpoint);
+            var isHealthy = response.IsSuccessStatusCode;
+            _logger.LogInformation("Health check result: {IsHealthy}", isHealthy);
+            return isHealthy;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Health check failed");
+            return false;
+        }
+    }
+
+    #endregion
+}

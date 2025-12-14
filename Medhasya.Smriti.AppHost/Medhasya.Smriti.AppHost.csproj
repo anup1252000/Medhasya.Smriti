@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Medhasya.Smriti.Api\Medhasya.Smriti.Api.csproj" />
+    <ProjectReference Include="..\Medhasya.Smriti.Web\Medhasya.Smriti.Web.csproj" />
   </ItemGroup>
 
 </Project>

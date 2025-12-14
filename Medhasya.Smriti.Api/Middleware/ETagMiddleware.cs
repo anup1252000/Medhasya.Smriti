@@ -25,53 +25,63 @@ public class ETagMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         // Only add ETags to GET and HEAD requests
-  if (context.Request.Method != "GET" && context.Request.Method != "HEAD")
-    {
-      await _next(context);
-  return;
-}
+        if (context.Request.Method != "GET" && context.Request.Method != "HEAD")
+        {
+            await _next(context);
+            return;
+        }
 
-  // Store original response stream
+        // Store original response stream
         var originalBodyStream = context.Response.Body;
 
- using (var ms = new MemoryStream())
+        using (var ms = new MemoryStream())
         {
-      context.Response.Body = ms;
+            context.Response.Body = ms;
 
             await _next(context);
 
             // Only add ETag for successful responses
-      if (context.Response.StatusCode == 200 &&
-     (context.Response.ContentType?.Contains("application/json") ?? false))
- {
-         // Read response body
-   ms.Seek(0, SeekOrigin.Begin);
-    var body = await new StreamReader(ms).ReadToEndAsync();
+            if (context.Response.StatusCode == 200 &&
+                (context.Response.ContentType?.Contains("application/json") ?? false))
+            {
+                // Read response body
+                ms.Seek(0, SeekOrigin.Begin);
+                var body = await new StreamReader(ms).ReadToEndAsync();
 
-       // Generate ETag based on content hash
-             var eTag = GenerateETag(body);
-             context.Response.Headers.Add("ETag", eTag);
-              context.Response.Headers.Add("Cache-Control", "public, max-age=300"); // 5 minutes
+                // Generate ETag based on content hash
+                var eTag = GenerateETag(body);
+                
+                // Only add ETag if it doesn't already exist
+                if (!context.Response.Headers.ContainsKey("ETag"))
+                {
+                    context.Response.Headers.Add("ETag", eTag);
+                }
+                
+                // Only add Cache-Control if it doesn't already exist
+                if (!context.Response.Headers.ContainsKey("Cache-Control"))
+                {
+                    context.Response.Headers.Add("Cache-Control", "public, max-age=300"); // 5 minutes
+                }
 
-        // Check If-None-Match header
-        if (context.Request.Headers.TryGetValue("If-None-Match", out var clientETag) &&
-   clientETag.ToString() == eTag)
-           {
-        // Return 304 Not Modified
-   context.Response.StatusCode = 304;
-     context.Response.Body = originalBodyStream;
-      return;
- }
+                // Check If-None-Match header
+                if (context.Request.Headers.TryGetValue("If-None-Match", out var clientETag) &&
+                    clientETag.ToString() == eTag)
+                {
+                    // Return 304 Not Modified
+                    context.Response.StatusCode = 304;
+                    context.Response.Body = originalBodyStream;
+                    return;
+                }
 
-      // Write response
-     ms.Seek(0, SeekOrigin.Begin);
-             await ms.CopyToAsync(originalBodyStream);
-    }
-     else
-  {
-        ms.Seek(0, SeekOrigin.Begin);
-       await ms.CopyToAsync(originalBodyStream);
-       }
+                // Write response
+                ms.Seek(0, SeekOrigin.Begin);
+                await ms.CopyToAsync(originalBodyStream);
+            }
+            else
+            {
+                ms.Seek(0, SeekOrigin.Begin);
+                await ms.CopyToAsync(originalBodyStream);
+            }
         }
     }
 

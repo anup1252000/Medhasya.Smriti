@@ -1,0 +1,290 @@
+@page "/Connections"
+@model ConnectionsIndexModel
+@{
+ ViewData["Title"] = "Connections";
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-lg-3 mb-4">
+<div class="card fade-in">
+   <div class="card-header">
+            <i class="bi bi-funnel"></i> Filter Connections
+       </div>
+           <div class="card-body">
+        <form method="get" id="filterForm">
+  <div class="mb-3">
+   <label class="form-label">Status</label>
+        <select class="form-select" name="status">
+      <option value="">All Connections</option>
+       <option value="connected" selected="@(Model.Status == "connected")">Connected</option>
+     <option value="pending" selected="@(Model.Status == "pending")">Pending</option>
+  <option value="requested" selected="@(Model.Status == "requested")">Requested</option>
+        </select>
+            </div>
+
+        <button type="submit" class="btn btn-primary w-100">
+         <i class="bi bi-search"></i> Filter
+  </button>
+  </form>
+           </div>
+       </div>
+
+      <div class="card fade-in mt-3">
+              <div class="card-body">
+           <div class="user-stats">
+       <div class="stat-item">
+           <span class="stat-value">@Model.TotalConnections</span>
+     <span class="stat-label">Connections</span>
+            </div>
+      <div class="stat-item">
+              <span class="stat-value">@(Model.Connections?.Count(c => c.Status == "Pending") ?? 0)</span>
+      <span class="stat-label">Pending</span>
+    </div>
+ <div class="stat-item">
+ <span class="stat-value">@(Model.Recommended?.Count() ?? 0)</span>
+        <span class="stat-label">Suggestions</span>
+        </div>
+     </div>
+                </div>
+        </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="col-lg-9">
+         <!-- Tabs -->
+   <ul class="nav nav-tabs mb-4" role="tablist">
+                <li class="nav-item">
+     <a class="nav-link active" data-bs-toggle="tab" href="#connected">
+     <i class="bi bi-check-circle"></i> Connected (@(Model.Connections?.Count(c => c.Status == "Connected") ?? 0))
+      </a>
+     </li>
+                <li class="nav-item">
+    <a class="nav-link" data-bs-toggle="tab" href="#pending">
+   <i class="bi bi-clock"></i> Pending (@(Model.Connections?.Count(c => c.Status == "Pending") ?? 0))
+            </a>
+     </li>
+          <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#recommendations">
+    <i class="bi bi-star"></i> Recommendations
+         </a>
+       </li>
+ </ul>
+
+      <div class="tab-content">
+                <!-- Connected -->
+      <div id="connected" class="tab-pane fade show active">
+              @{
+              var connected = Model.Connections?.Where(c => c.Status == "Connected").ToList();
+       }
+   @if (connected?.Any() == true)
+   {
+      @foreach (var connection in connected)
+       {
+  <div class="card mb-3 fade-in">
+       <div class="card-body">
+           <div class="d-flex align-items-center justify-content-between">
+     <div class="d-flex align-items-center gap-3">
+          <div class="post-avatar">@connection.ConnectedUser.FirstName[0]</div>
+        <div>
+  <h6 class="mb-0">
+        <a href="/Profile?id=@connection.ConnectedUser.Id" class="text-dark text-decoration-none">
+     @connection.ConnectedUser.FullName
+      </a>
+   @if (connection.ConnectedUser.IsOnline)
+   {
+         <span class="badge-online"></span>
+      }
+           </h6>
+    <p class="text-muted small mb-1">@connection.ConnectedUser.Bio</p>
+            <div class="d-flex gap-3 small text-muted">
+     <span><i class="bi bi-people"></i> @connection.ConnectedUser.ConnectionCount connections</span>
+              </div>
+          </div>
+      </div>
+   <div class="d-flex gap-2">
+      <a href="/Profile?id=@connection.ConnectedUser.Id" class="btn btn-outline-primary btn-sm">View</a>
+                    <button class="btn btn-danger btn-sm" onclick="removeConnection('@connection.Id')">
+         <i class="bi bi-x"></i> Remove
+          </button>
+           </div>
+                  </div>
+      </div>
+         </div>
+  }
+           }
+  else
+        {
+          <div class="alert alert-info">No connections yet. <a href="/Connections?status=recommendations">Find people to connect with</a></div>
+            }
+    </div>
+
+         <!-- Pending Requests -->
+          <div id="pending" class="tab-pane fade">
+       @{
+   var pending = Model.Connections?.Where(c => c.Status == "Pending").ToList();
+          }
+      @if (pending?.Any() == true)
+           {
+           @foreach (var request in pending)
+           {
+     <div class="card mb-3 fade-in">
+  <div class="card-body">
+         <div class="d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-3">
+      <div class="post-avatar">@request.RequestingUser.FirstName[0]</div>
+          <div>
+         <h6 class="mb-0">
+       <a href="/Profile?id=@request.RequestingUser.Id" class="text-dark text-decoration-none">
+       @request.RequestingUser.FullName
+          </a>
+   </h6>
+     <p class="text-muted small mb-0">Sent @request.CreatedAt.ToString("MMM d, yyyy")</p>
+           </div>
+         </div>
+  <div class="d-flex gap-2">
+     <button class="btn btn-primary btn-sm" onclick="acceptConnection('@request.Id')">
+         <i class="bi bi-check"></i> Accept
+            </button>
+    <button class="btn btn-outline-danger btn-sm" onclick="declineConnection('@request.Id')">
+           <i class="bi bi-x"></i> Decline
+    </button>
+     </div>
+           </div>
+     </div>
+     </div>
+      }
+  }
+         else
+          {
+        <div class="alert alert-info">No pending requests</div>
+        }
+      </div>
+
+                <!-- Recommendations -->
+        <div id="recommendations" class="tab-pane fade">
+      @if (Model.Recommended?.Any() == true)
+          {
+          @foreach (var recommendation in Model.Recommended)
+              {
+  <div class="card mb-3 fade-in">
+                  <div class="card-body">
+         <div class="d-flex align-items-center justify-content-between">
+       <div class="d-flex align-items-center gap-3">
+       <div class="post-avatar">@recommendation.FirstName[0]</div>
+             <div>
+              <h6 class="mb-0">@recommendation.FullName</h6>
+         <p class="text-muted small mb-1">@recommendation.Bio</p>
+     <div class="d-flex gap-3 small text-muted">
+   <span><i class="bi bi-people"></i> @recommendation.ConnectionCount connections</span>
+           <span><i class="bi bi-heart"></i> @recommendation.FollowerCount followers</span>
+         </div>
+       </div>
+           </div>
+    <button class="btn btn-primary btn-sm" onclick="sendConnectionRequest('@recommendation.Id')">
+         <i class="bi bi-person-plus"></i> Connect
+             </button>
+          </div>
+      </div>
+   </div>
+         }
+     }
+     else
+        {
+ <div class="alert alert-info">No recommendations at this time</div>
+        }
+        </div>
+    </div>
+
+<!-- Pagination -->
+            @if (Model.TotalPages > 1)
+            {
+   <nav aria-label="Page navigation" class="mt-4">
+     <ul class="pagination justify-content-center">
+          @if (Model.CurrentPage > 1)
+      {
+     <li class="page-item">
+     <a class="page-link" href="?page=@(Model.CurrentPage - 1)&status=@Model.Status">Previous</a>
+   </li>
+         }
+
+         @for (int i = 1; i <= Model.TotalPages; i++)
+                {
+         <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+         <a class="page-link" href="?page=@i&status=@Model.Status">@i</a>
+       </li>
+    }
+
+           @if (Model.CurrentPage < Model.TotalPages)
+         {
+             <li class="page-item">
+      <a class="page-link" href="?page=@(Model.CurrentPage + 1)&status=@Model.Status">Next</a>
+       </li>
+   }
+    </ul>
+            </nav>
+            }
+</div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function acceptConnection(connectionId) {
+            fetch(`/api/connections/${connectionId}/accept`, {
+           method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+          })
+  .then(response => {
+                if (response.ok) {
+         location.reload();
+        }
+    })
+        .catch(error => console.error('Error:', error));
+        }
+
+        function declineConnection(connectionId) {
+            fetch(`/api/connections/${connectionId}/decline`, {
+            method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+            })
+   .then(response => {
+          if (response.ok) {
+         location.reload();
+                }
+})
+          .catch(error => console.error('Error:', error));
+        }
+
+        function removeConnection(connectionId) {
+   if (confirm('Remove this connection?')) {
+                fetch(`/api/connections/${connectionId}`, {
+         method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' }
+       })
+       .then(response => {
+ if (response.ok) {
+        location.reload();
+        }
+     })
+          .catch(error => console.error('Error:', error));
+            }
+ }
+
+        function sendConnectionRequest(userId) {
+            fetch(`/api/connections/send`, {
+      method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetUserId: userId })
+            })
+       .then(response => {
+        if (response.ok) {
+   alert('Connection request sent!');
+   location.reload();
+    }
+            })
+  .catch(error => console.error('Error:', error));
+ }
+    </script>
+}

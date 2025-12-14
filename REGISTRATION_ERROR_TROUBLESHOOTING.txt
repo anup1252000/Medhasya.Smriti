@@ -1,0 +1,424 @@
+REGISTRATION ERROR TROUBLESHOOTING GUIDE
+========================================
+
+## ? ERROR: "Registration Failed! An error occurred. Please try again."
+
+This guide will help you find and fix the exact issue.
+
+---
+
+## ?? STEP 1: Check Application Status
+
+### ? Is the API Running?
+
+```
+Required: API must be running on https://localhost:5001
+```
+
+Open a new terminal:
+```bash
+cd Medhasya.Smriti.Api
+dotnet run
+```
+
+Watch for this message:
+```
+Now listening on: https://localhost:5001
+```
+
+### ? Is the Web App Running?
+
+Open another terminal:
+```bash
+cd Medhasya.Smriti.Web
+dotnet run
+```
+
+Watch for this message:
+```
+Now listening on: https://localhost:7188
+```
+
+---
+
+## ?? STEP 2: Check Detailed Error Message
+
+### Option A: Use Diagnostics Page
+
+1. Go to: `https://localhost:7188/Account/Diagnose`
+2. Check: "API Reachable: YES"
+3. Click: "Test Login Endpoint" button
+4. See: Full error response
+
+If you see an error here, copy the exact error message.
+
+### Option B: Check Browser Console
+
+1. Go to: `https://localhost:7188/Account/Register`
+2. Press: `F12` (Open DevTools)
+3. Go to: "Console" tab
+4. Try to register again
+5. Look for error messages
+
+### Option C: Check Web Server Logs
+
+When you ran `dotnet run` for the Web app, errors appear in the console:
+
+Look for lines like:
+```
+fail: Microsoft.AspNetCore.Mvc.RazorPages.PageModel[0]
+      An unhandled exception occurred
+```
+
+---
+
+## ?? STEP 3: Verify API Configuration
+
+### Check API appsettings.json
+
+File: `Medhasya.Smriti.Api/appsettings.json`
+
+Should have:
+```json
+{
+  "AzureB2C": { ... },
+  "Jwt": {
+    "SecretKey": "your-secret-key-min-32-chars"
+  },
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=MedhasyaSmritiDb;Username=postgres;Password=postgres"
+  }
+}
+```
+
+### Check Web appsettings.json
+
+File: `Medhasya.Smriti.Web/appsettings.json`
+
+Should have:
+```json
+{
+  "ApiSettings": {
+    "BaseUrl": "https://localhost:5001"
+  }
+}
+```
+
+---
+
+## ?? COMMON ERRORS & SOLUTIONS
+
+### ERROR 1: "Cannot connect to the server"
+
+**Cause:** API is not running or not on the right port
+
+**Solution:**
+1. Stop Web app (Ctrl+C)
+2. Start API: `cd Medhasya.Smriti.Api && dotnet run`
+3. Wait for: "Now listening on: https://localhost:5001"
+4. In new terminal, start Web: `cd Medhasya.Smriti.Web && dotnet run`
+5. Try again
+
+---
+
+### ERROR 2: "Email already exists" or "Duplicate key"
+
+**Cause:** User already registered with that email
+
+**Solution:**
+1. Use a different email: `newuser@example.com`
+2. Or, clear the database and restart
+
+**To clear database:**
+```bash
+# Stop the app (Ctrl+C)
+# Delete the database file or PostgreSQL data
+# Restart the app
+```
+
+---
+
+### ERROR 3: "An error occurred: The JSON value could not be converted..."
+
+**Cause:** API response format is wrong
+
+**Solution:**
+1. Go to `/Account/Diagnose`
+2. Click "Test Login Endpoint"
+3. Check the response - should have: `{ token, userId, email }`
+4. If not, check API AuthController.cs
+
+---
+
+### ERROR 4: "Cannot connect to the server" (Connection refused)
+
+**Cause:** API port (5001) is blocked or not accessible
+
+**Solution:**
+```bash
+# Check if port 5001 is in use
+netstat -ano | findstr :5001
+
+# If in use, kill the process:
+taskkill /PID <ProcessID> /F
+
+# Restart API
+cd Medhasya.Smriti.Api && dotnet run
+```
+
+---
+
+### ERROR 5: "The operation was cancelled" (Timeout)
+
+**Cause:** API is too slow to respond
+
+**Solution:**
+1. Check API logs while registering
+2. Is API stuck on something?
+3. Try stopping and restarting API
+4. Check database connection (PostgreSQL running?)
+
+---
+
+## ?? STEP 4: Check API Logs
+
+### While Registering, Watch API Console
+
+When you try to register, the API console should show:
+
+```
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      Processing /api/auth/register request
+```
+
+If you see NO messages, the API didn't receive the request.
+
+### If You See Errors in API Console
+
+Look for patterns like:
+- `NullReferenceException` - Something is null
+- `SqlException` - Database connection issue
+- `JsonException` - JSON parsing error
+
+Copy the exact error and check below.
+
+---
+
+## ??? STEP 5: Verify Database
+
+### Is PostgreSQL Running?
+
+Required: PostgreSQL database must be running
+
+```bash
+# Check if PostgreSQL is running
+tasklist | findstr postgres
+
+# If not running, start it:
+# Windows: Services ? PostgreSQL ? Start
+# Or run: pg_ctl -D "C:\Program Files\PostgreSQL\data" start
+```
+
+### Check Database Connection
+
+File: `Medhasya.Smriti.Api/appsettings.json`
+
+```json
+"ConnectionStrings": {
+  "DefaultConnection": "Host=localhost;Port=5432;Database=MedhasyaSmritiDb;Username=postgres;Password=postgres"
+}
+```
+
+Test connection:
+```bash
+# Use pgAdmin or:
+psql -h localhost -U postgres -d MedhasyaSmritiDb
+```
+
+---
+
+## ?? STEP 6: Test with Diagnostics Page
+
+### Complete Diagnostics Workflow:
+
+1. **Go to Diagnostics:**
+   ```
+   https://localhost:7188/Account/Diagnose
+   ```
+
+2. **Check Status:**
+   - ? Is Authenticated: NO (expected)
+   - ? API Reachable: YES (required)
+   - ? API Base URL: https://localhost:5001
+
+3. **Test Endpoint:**
+   - Email: `test@example.com`
+   - Click: "Test Login Endpoint"
+   - See: Success or error response
+
+4. **If Error:**
+   - Copy the exact error message
+   - See section "Common Errors & Solutions"
+
+---
+
+## ? STEP 7: Expected Success Flow
+
+### Registration Should Work Like This:
+
+```
+1. User fills form:
+   - First Name: John
+   - Last Name: Doe
+   - Email: john@example.com
+   - Password: anything123
+
+2. Click "Create Account"
+
+3. Web sends to API:
+   POST /api/auth/register
+   { email, firstName, lastName, password }
+
+4. API processes:
+   - Creates user
+   - Generates JWT token
+   - Returns: { token, userId, email }
+
+5. Web stores in session:
+   - auth_token
+   - user_id
+   - user_email
+
+6. Redirect to /Feed/Index
+
+7. ? User is now logged in!
+```
+
+---
+
+## ?? QUICK CHECKLIST
+
+Before trying to register:
+
+- [ ] API running on https://localhost:5001
+- [ ] Web running on https://localhost:7188
+- [ ] PostgreSQL is running
+- [ ] Database exists: MedhasyaSmritiDb
+- [ ] /Account/Diagnose shows "API Reachable: YES"
+- [ ] Can reach /Account/Diagnose page without errors
+
+If all checked ?, registration should work!
+
+---
+
+## ?? NEXT STEPS IF STILL FAILING
+
+### Option 1: Check API Logs in Detail
+
+Open API console, look for the exact error message:
+
+Common patterns:
+```
+- DbUpdateException: Database error
+- NullReferenceException: Missing data
+- JsonException: Response format wrong
+- HttpRequestException: Network issue
+```
+
+### Option 2: Use Postman to Test API Directly
+
+Instead of using the web UI, test the API directly:
+
+```
+POST https://localhost:5001/api/auth/register
+
+Body (JSON):
+{
+  "email": "test@example.com",
+  "firstName": "Test",
+  "lastName": "User",
+  "password": "password123"
+}
+```
+
+Expected response:
+```json
+{
+  "token": "eyJ0eXAiOiJKV1QiLC...",
+  "userId": "550e8400-e29b-41d4-a716-446655440000",
+  "email": "test@example.com"
+}
+```
+
+If this works but web UI doesn't ? Web configuration issue
+If this fails ? API configuration issue
+
+### Option 3: Check Registration Code
+
+Review file: `Medhasya.Smriti.Api/Controllers/AuthController.cs`
+
+Make sure:
+- ? RegisterAsync method exists
+- ? Returns correct JSON format
+- ? Handles exceptions properly
+
+---
+
+## ?? Still Need Help?
+
+### Information to Provide:
+
+1. **Exact error message** (from page or console)
+2. **API console output** (what does it show?)
+3. **Database status** (is PostgreSQL running?)
+4. **API configuration** (appsettings.json)
+5. **Web configuration** (appsettings.json)
+
+Provide these and we can pinpoint the issue!
+
+---
+
+## ?? EXAMPLE: Full Debug Session
+
+```
+1. Open terminal 1:
+   C:\> cd Medhasya.Smriti.Api
+   C:\> dotnet run
+   ? "Now listening on: https://localhost:5001"
+
+2. Open terminal 2:
+   C:\> cd Medhasya.Smriti.Web
+   C:\> dotnet run
+   ? "Now listening on: https://localhost:7188"
+
+3. Browser:
+   https://localhost:7188/Account/Diagnose
+   ? "API Reachable: YES"
+
+4. Browser:
+   https://localhost:7188/Account/Register
+   - First Name: John
+   - Last Name: Doe
+   - Email: john@example.com
+   - Password: test123
+   ? "Click Create Account"
+
+5. Check:
+   - Watch API console for logs
+   - Should see: "Processing /api/auth/register request"
+   - Should redirect to /Feed/Index
+   - Diagnose page should show "Is Authenticated: YES"
+
+6. If error:
+   - Read error message carefully
+   - Check API logs
+   - Go to Diagnose page
+   - Click "Test Login Endpoint"
+   - See exact error from API
+```
+
+---
+
+Good luck! The most common issue is the API not running or PostgreSQL not running.
+
+Make sure BOTH are running before trying to register!

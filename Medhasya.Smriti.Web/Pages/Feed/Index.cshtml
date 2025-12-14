@@ -1,0 +1,599 @@
+@page "/Feed"
+@model IndexModel
+@{
+    ViewData["Title"] = "Feed - Medhasya";
+}
+
+<link rel="stylesheet" href="~/css/feed-page.css" />
+
+<!-- Display error message if present -->
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-warning alert-dismissible fade show m-3" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        @Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Compose Box -->
+<div class="compose-box fade-in">
+    <div class="d-flex gap-3">
+        <div class="post-avatar">@(Model.CurrentUserId != Guid.Empty ? Model.CurrentUserId.ToString().First() : "A")</div>
+        <div class="flex-grow-1">
+            <form id="composeForm" method="post" asp-page-handler="Create">
+                <textarea class="compose-input" id="postContent" name="content" placeholder="What's on your mind?" required></textarea>
+                <div class="compose-actions">
+                    <div class="compose-toolbar">
+                        <button type="button" class="toolbar-btn" id="btnImage" title="Add Image">
+                            <i class="bi bi-image"></i>
+                        </button>
+                        <button type="button" class="toolbar-btn" id="btnLink" title="Add Link">
+                            <i class="bi bi-link-45deg"></i>
+                        </button>
+                        <button type="button" class="toolbar-btn" id="btnEmoji" title="Add Emoji">
+                            <i class="bi bi-emoji-smile"></i>
+                        </button>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send-fill"></i> Post
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="imageInput" style="display: none;" accept="image/*" />
+
+<!-- Link Modal (No Popup) -->
+<div style="display: none; position: fixed; bottom: 20px; right: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 999; border: 1px solid #e8ecff; min-width: 300px;" id="linkModal">
+    <div style="margin-bottom: 12px;">
+        <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #2d3748;">Enter URL:</label>
+        <input type="text" id="linkInput" placeholder="https://example.com" style="width: 100%; padding: 8px 12px; border: 2px solid #e8ecff; border-radius: 6px; font-size: 14px;">
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button onclick="insertLink()" style="flex: 1; padding: 8px 12px; background: #7c3aed; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500;">Add</button>
+        <button onclick="closeLinkModal()" style="flex: 1; padding: 8px 12px; background: #f3f4f6; color: #2d3748; border: 1px solid #e8ecff; border-radius: 6px; cursor: pointer; font-weight: 500;">Cancel</button>
+    </div>
+</div>
+
+<!-- Posts Feed -->
+<div id="feedContainer">
+    @if (Model.Posts != null && Model.Posts.Any())
+    {
+        @foreach (var post in Model.Posts)
+        {
+            <div class="post-card fade-in" data-post-id="@post.Id">
+                <!-- Post Header -->
+                <div class="post-header">
+                    <div class="post-avatar">@(post.User != null ? post.User.FirstName[0] : "?")</div>
+                    <div class="flex-grow-1">
+                        @if (post.User != null)
+                        {
+                            <h6 class="mb-0 fw-bold">
+                                <a href="/Profile?id=@post.UserId" class="text-decoration-none text-dark">
+                                    @post.User.FullName
+                                </a>
+                            </h6>
+                        }
+                        else
+                        {
+                            <h6 class="mb-0 fw-bold text-muted">Unknown User</h6>
+                        }
+                        <small class="text-muted">
+                            <i class="bi bi-clock"></i> @post.CreatedAt.ToString("MMM d, yyyy h:mm tt")
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Post Content -->
+                <div class="post-content">
+                    @Html.Raw(post.Content)
+                </div>
+
+                @if (!string.IsNullOrEmpty(post.ImageUrl))
+                {
+                    <img src="@post.ImageUrl" alt="Post image" class="w-100" style="max-height: 400px; object-fit: cover;" />
+                }
+
+                <!-- Post Stats -->
+                <div class="d-flex justify-content-between text-muted small px-4 py-2">
+                    <span><i class="bi bi-heart-fill" style="color: #ef4444;"></i> <span class="like-count">@post.LikeCount</span> Likes</span>
+                    <span><i class="bi bi-chat-fill" style="color: #7c3aed;"></i> <span class="comment-count">@post.CommentCount</span> Comments</span>
+                </div>
+
+                <!-- Post Actions -->
+                <div class="post-actions">
+                    <button type="button" class="post-action-btn @(post.IsLikedByUser ? "liked" : "")" onclick="likePost('@post.Id', this)" data-post-id="@post.Id">
+                        <i class="bi @(post.IsLikedByUser ? "bi-heart-fill" : "bi-heart")"></i>
+                        <span>Like</span>
+                    </button>
+                    <button type="button" class="post-action-btn" onclick="openCommentForm('@post.Id')">
+                        <i class="bi bi-chat-dots"></i>
+                        <span>Comment</span>
+                    </button>
+                    <button type="button" class="post-action-btn" onclick="sharePost('@post.Id')">
+                        <i class="bi bi-share"></i>
+                        <span>Share</span>
+                    </button>
+                </div>
+
+                <!-- Inline Comment Form -->
+                <div id="commentForm-@post.Id" class="comment-form" style="display: none; padding: 12px 20px; border-top: 1px solid #f5f7ff; background: #fafbff;">
+                    <div class="d-flex gap-2">
+                        <textarea class="form-control form-control-sm" placeholder="Write a comment..." style="border-color: #e8ecff; border-radius: 6px; resize: none; min-height: 40px;"></textarea>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="submitComment('@post.Id', this)" style="height: fit-content;">Post</button>
+                    </div>
+                </div>
+
+                <!-- Comments Section -->
+                @if (post.Comments != null && post.Comments.Any())
+                {
+                    <div class="mt-3 pt-3 px-4 pb-3" style="border-top: 1px solid #f5f7ff;">
+                        <h6 class="mb-3 fw-bold" style="color: #2d3748;">Comments</h6>
+                        @foreach (var comment in post.Comments.Take(3))
+                        {
+                            @if (comment.User != null)
+                            {
+                                <div class="comment">
+                                    <div class="comment-avatar">@comment.User.FirstName[0]</div>
+                                    <div class="comment-body">
+                                        <p class="comment-author">@comment.User.FullName</p>
+                                        <p class="comment-text">@comment.Content</p>
+                                        <small class="text-muted">@comment.CreatedAt.ToString("MMM d, yyyy")</small>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty-state-container">
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <img src="~/img/medhasya-logo.svg" alt="Medhasya" class="empty-state-logo" />
+                </div>
+                <h4 class="empty-state-title">Welcome to Medhasya</h4>
+                <p class="empty-state-description">No posts yet. Start connecting with people to see posts on your feed</p>
+                <a href="/Connections" class="btn btn-primary">
+                    <i class="bi bi-people-fill"></i> Find Connections
+                </a>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Pagination -->
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            @if (Model.CurrentPage > 1)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="?page=@(Model.CurrentPage - 1)">Previous</a>
+                </li>
+            }
+
+            @for (int i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                    <a class="page-link" href="?page=@i">@i</a>
+                </li>
+            }
+
+            @if (Model.CurrentPage < Model.TotalPages)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="?page=@(Model.CurrentPage + 1)">Next</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
+
+@section Scripts {
+    <script>
+        // Show toast notification
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast-notification ${type}`;
+            toast.innerHTML = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease-out forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Post Submission with Image Support
+        document.getElementById('composeForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const content = document.getElementById('postContent').value.trim();
+
+            // Check if we have content or an image
+            if (!content && !selectedImageFile) {
+                showToast('Please enter some content or add an image', 'error');
+                return;
+            }
+
+            try {
+                const formData = new FormData(this);
+                
+                // Add image if selected
+                if (selectedImageFile) {
+                    formData.append('image', selectedImageFile);
+                }
+                
+                const response = await fetch(this.action, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    document.getElementById('postContent').value = '';
+                    removeImagePreview(); // Clear image preview
+                    showToast('Post created successfully!', 'success');
+                    
+                    // Fetch the latest feed instead of full page reload
+                    setTimeout(() => {
+                        loadLatestFeed();
+                    }, 500);
+                } else {
+                    const text = await response.text();
+                    showToast('Failed to create post: ' + text, 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error creating post: ' + error.message, 'error');
+            }
+        });
+
+        // Load latest feed via AJAX
+        async function loadLatestFeed() {
+            try {
+                const response = await fetch('/Feed?handler=FeedJson&page=1', {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success && data.posts) {
+                        const feedContainer = document.getElementById('feedContainer');
+                        
+                        // Clear existing feed
+                        feedContainer.innerHTML = '';
+                        
+                        // Build and insert new feed HTML
+                        data.posts.forEach(post => {
+                            const postHtml = createPostElement(post);
+                            feedContainer.innerHTML += postHtml;
+                        });
+                        
+                        showToast('Feed refreshed with latest posts!', 'success');
+                    }
+                } else {
+                    // Fallback to page reload
+                    location.reload();
+                }
+            } catch (error) {
+                console.error('Error loading feed:', error);
+                // Fallback to page reload if AJAX fails
+                location.reload();
+            }
+        }
+
+        // Create post element HTML with URL link conversion
+        function createPostElement(post) {
+            const userInitial = post.user?.firstName?.charAt(0) || '?';
+            const userFullName = post.user?.firstName && post.user?.lastName 
+                ? `${post.user.firstName} ${post.user.lastName}` 
+                : 'Unknown User';
+            const createdAt = new Date(post.createdAt).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            // Process content to convert URLs to clickable links
+            const processedContent = processContentUrls(post.content || '');
+            
+            const imageHtml = post.imageUrl 
+                ? `<div class="post-image-container px-4 py-2">
+                     <img src="${post.imageUrl}" alt="Post image" class="w-100 rounded" style="max-height: 400px; object-fit: cover;" onerror="this.style.display='none'" />
+                   </div>` 
+                : '';
+            
+            return `
+                <div class="post-card fade-in" data-post-id="${post.id}">
+                    <div class="post-header">
+                        <div class="post-avatar">${userInitial}</div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0 fw-bold">
+                                <a href="/Profile?id=${post.userId}" class="text-decoration-none text-dark">
+                                    ${userFullName}
+                                </a>
+                            </h6>
+                            <small class="text-muted">
+                                <i class="bi bi-clock"></i> ${createdAt}
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="post-content">
+                        ${processedContent}
+                    </div>
+
+                    ${imageHtml}
+
+                    <div class="d-flex justify-content-between text-muted small px-4 py-2">
+                        <span><i class="bi bi-heart-fill" style="color: #ef4444;"></i> <span class="like-count">${post.likeCount || 0}</span> Likes</span>
+                        <span><i class="bi bi-chat-fill" style="color: #7c3aed;"></i> <span class="comment-count">${post.commentCount || 0}</span> Comments</span>
+                    </div>
+
+                    <div class="post-actions">
+                        <button type="button" class="post-action-btn ${post.isLikedByUser ? 'liked' : ''}" onclick="likePost('${post.id}', this)" data-post-id="${post.id}">
+                            <i class="bi ${post.isLikedByUser ? 'bi-heart-fill' : 'bi-heart'}"></i>
+                            <span>Like</span>
+                        </button>
+                        <button type="button" class="post-action-btn" onclick="openCommentForm('${post.id}')">
+                            <i class="bi bi-chat-dots"></i>
+                            <span>Comment</span>
+                        </button>
+                        <button type="button" class="post-action-btn" onclick="sharePost('${post.id}')">
+                            <i class="bi bi-share"></i>
+                            <span>Share</span>
+                        </button>
+                    </div>
+
+                    <div id="commentForm-${post.id}" class="comment-form" style="display: none; padding: 12px 20px; border-top: 1px solid #f5f7ff; background: #fafbff;">
+                        <div class="d-flex gap-2">
+                            <textarea class="form-control form-control-sm" placeholder="Write a comment..." style="border-color: #e8ecff; border-radius: 6px; resize: none; min-height: 40px;"></textarea>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="submitComment('${post.id}', this)" style="height: fit-content;">Post</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Process content to convert URLs to clickable links
+        function processContentUrls(content) {
+            if (!content) return '';
+            
+            // Convert URLs to clickable links
+            const urlPattern = /(https?:\/\/[^\s<]+)/gi;
+            content = content.replace(urlPattern, '<a href="$1" target="_blank" rel="noopener noreferrer" class="post-link text-primary">$1</a>');
+            
+            // Remove image placeholders (they should be handled via ImageUrl)
+            content = content.replace(/??\s*\[Image:[^\]]+\]/g, '');
+            
+            return content;
+        }
+
+        // Like Post
+        async function likePost(postId, button) {
+            try {
+                const response = await fetch(`/api/posts/${postId}/like`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    button.classList.toggle('liked');
+                    const icon = button.querySelector('i');
+                    icon.classList.toggle('bi-heart');
+                    icon.classList.toggle('bi-heart-fill');
+                    
+                    const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+                    const likeCountSpan = postCard.querySelector('.like-count');
+                    const currentCount = parseInt(likeCountSpan.textContent);
+                    likeCountSpan.textContent = button.classList.contains('liked') ? currentCount + 1 : currentCount - 1;
+                    
+                    showToast(button.classList.contains('liked') ? '?? Liked!' : '?? Unliked', 'success');
+                } else {
+                    showToast('Failed to like post', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error liking post', 'error');
+            }
+        }
+
+        // Comment Functions
+        function openCommentForm(postId) {
+            const form = document.getElementById(`commentForm-${postId}`);
+            form.style.display = form.style.display === 'none' ? 'block' : 'none';
+            if (form.style.display === 'block') {
+                form.querySelector('textarea').focus();
+            }
+        }
+
+        async function submitComment(postId, button) {
+            const form = document.getElementById(`commentForm-${postId}`);
+            const textarea = form.querySelector('textarea');
+            const content = textarea.value.trim();
+            
+            if (!content) {
+                showToast('Please enter a comment', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/comments', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        postId: postId,
+                        content: content
+                    })
+                });
+
+                if (response.ok) {
+                    textarea.value = '';
+                    form.style.display = 'none';
+                    
+                    const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+                    const commentCountSpan = postCard.querySelector('.comment-count');
+                    commentCountSpan.textContent = parseInt(commentCountSpan.textContent) + 1;
+                    
+                    showToast('Comment posted!', 'success');
+                } else {
+                    showToast('Failed to post comment', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error posting comment', 'error');
+            }
+        }
+
+        // Image Upload - Store file for later upload
+        let selectedImageFile = null;
+        let imagePreviewUrl = null;
+
+        document.getElementById('btnImage').addEventListener('click', function (e) {
+            e.preventDefault();
+            document.getElementById('imageInput').click();
+        });
+
+        document.getElementById('imageInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Validate file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+                if (!validTypes.includes(file.type)) {
+                    showToast('Please select a valid image file (JPG, PNG, GIF, or WebP)', 'error');
+                    return;
+                }
+                
+                // Validate file size (max 5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    showToast('Image size must be less than 5MB', 'error');
+                    return;
+                }
+                
+                selectedImageFile = file;
+                
+                // Create preview
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    imagePreviewUrl = event.target.result;
+                    showImagePreview(file.name, imagePreviewUrl);
+                };
+                reader.readAsDataURL(file);
+                
+                showToast(`Image selected: ${file.name}`, 'success');
+            }
+        });
+
+        function showImagePreview(fileName, previewUrl) {
+            // Remove existing preview if any
+            removeImagePreview();
+            
+            const composeBox = document.querySelector('.compose-box');
+            const previewDiv = document.createElement('div');
+            previewDiv.id = 'imagePreview';
+            previewDiv.className = 'image-preview mt-2 p-2 border rounded';
+            previewDiv.innerHTML = `
+                <div class="d-flex align-items-center gap-2">
+                    <img src="${previewUrl}" alt="Preview" style="max-height: 100px; max-width: 150px; object-fit: cover; border-radius: 8px;" />
+                    <div class="flex-grow-1">
+                        <small class="text-muted">${fileName}</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeImagePreview()">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            `;
+            composeBox.appendChild(previewDiv);
+        }
+
+        function removeImagePreview() {
+            const preview = document.getElementById('imagePreview');
+            if (preview) {
+                preview.remove();
+            }
+            selectedImageFile = null;
+            imagePreviewUrl = null;
+            document.getElementById('imageInput').value = '';
+        }
+
+        // Link Insertion - Properly format URL
+        document.getElementById('btnLink').addEventListener('click', function (e) {
+            e.preventDefault();
+            document.getElementById('linkModal').style.display = 'block';
+            document.getElementById('linkInput').focus();
+        });
+
+        function closeLinkModal() {
+            document.getElementById('linkModal').style.display = 'none';
+            document.getElementById('linkInput').value = '';
+        }
+
+        function insertLink() {
+            let url = document.getElementById('linkInput').value.trim();
+            if (!url) {
+                showToast('Please enter a URL', 'error');
+                return;
+            }
+            
+            // Add https:// if not present
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                url = 'https://' + url;
+            }
+            
+            const textarea = document.getElementById('postContent');
+            // Just insert the URL - it will be converted to a link by the API
+            textarea.value += `\n${url}`;
+            closeLinkModal();
+            showToast('Link added!', 'success');
+        }
+
+        // Allow Enter key in link modal
+        document.getElementById('linkInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                insertLink();
+            }
+        });
+
+        // Emoji Picker
+        document.getElementById('btnEmoji').addEventListener('click', function (e) {
+            e.preventDefault();
+            const textarea = document.getElementById('postContent');
+            const emojis = ['??', '??', '??', '??', '??', '??', '??', '??', '??', '??'];
+            const selected = emojis[Math.floor(Math.random() * emojis.length)];
+            textarea.value += selected;
+            textarea.focus();
+            showToast(`Emoji added: ${selected}`, 'success');
+        });
+
+        // Share Function
+        function sharePost(postId) {
+            const shareUrl = `${window.location.origin}/Feed?post=${postId}`;
+            if (navigator.share) {
+                navigator.share({
+                    title: 'Medhasya Post',
+                    url: shareUrl
+                }).catch(() => {});
+            } else {
+                navigator.clipboard.writeText(shareUrl);
+                showToast('Link copied to clipboard!', 'success');
+            }
+        }
+    </script>
+}
