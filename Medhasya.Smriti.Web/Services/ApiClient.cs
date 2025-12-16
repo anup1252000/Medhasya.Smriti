@@ -628,14 +628,31 @@ public class ApiClient : IApiClient
 
     public async Task<UserDto> GetCurrentUserAsync()
     {
-        var endpoint = "/api/users/me";
-        return await GetAsync<UserDto>(endpoint);
+        // This method cannot work without a userId - the API requires authentication or userId
+        // Return null and let calling code use GetUserAsync(userId) instead
+        _logger.LogWarning("GetCurrentUserAsync called without userId - returning null. Use GetUserAsync(userId) instead.");
+        return null;
     }
 
     public async Task<UserDto> GetUserAsync(Guid userId)
     {
-        var endpoint = $"/api/users/{userId}";
-        return await GetAsync<UserDto>(endpoint);
+        if (userId == Guid.Empty)
+        {
+            _logger.LogWarning("GetUserAsync: userId is empty");
+            return null;
+        }
+        
+        try
+        {
+            var endpoint = $"/api/users/{userId}";
+            _logger.LogInformation("Getting user from: {Endpoint}", endpoint);
+            return await GetAsync<UserDto>(endpoint);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "GetUserAsync failed for userId: {UserId}", userId);
+            return null;
+        }
     }
 
     public async Task<UserDto> UpdateUserAsync(UserDto user)
@@ -657,21 +674,35 @@ public class ApiClient : IApiClient
 
     public async Task<IEnumerable<ConnectionDto>> GetUserConnectionsAsync(Guid userId)
     {
+        if (userId == Guid.Empty)
+        {
+            _logger.LogWarning("GetUserConnectionsAsync: userId is empty");
+            return new List<ConnectionDto>();
+        }
+        
         // Correct endpoint is /api/connections/user/{userId}
         var endpoint = $"/api/connections/user/{userId}";
         _logger.LogInformation("Getting connections for user {UserId} from {Endpoint}", userId, endpoint);
         
-        var apiConnections = await GetAsync<IEnumerable<ApiConnectionDto>>(endpoint);
-        
-        if (apiConnections == null || !apiConnections.Any())
+        try
         {
-            _logger.LogInformation("No connections found for user {UserId}", userId);
+            var apiConnections = await GetAsync<IEnumerable<ApiConnectionDto>>(endpoint);
+            
+            if (apiConnections == null || !apiConnections.Any())
+            {
+                _logger.LogInformation("No connections found for user {UserId}", userId);
+                return new List<ConnectionDto>();
+            }
+            
+            var webConnections = apiConnections.Select(c => MapApiConnectionDtoToWebConnectionDto(c, userId)).ToList();
+            _logger.LogInformation("Got {Count} connections for user {UserId}", webConnections.Count, userId);
+            return webConnections;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error getting connections for user {UserId}", userId);
             return new List<ConnectionDto>();
         }
-        
-        var webConnections = apiConnections.Select(c => MapApiConnectionDtoToWebConnectionDto(c, userId)).ToList();
-        _logger.LogInformation("Got {Count} connections for user {UserId}", webConnections.Count, userId);
-        return webConnections;
     }
 
     public async Task<IEnumerable<ConnectionDto>> GetConnectionsAsync(Guid userId)
@@ -681,60 +712,69 @@ public class ApiClient : IApiClient
 
     public async Task<IEnumerable<ConnectionDto>> GetPendingRequestsAsync()
     {
-        try
-        {
-            var currentUser = await GetCurrentUserAsync();
-            if (currentUser?.Id == null || currentUser.Id == Guid.Empty)
-            {
-                return new List<ConnectionDto>();
-            }
-            return await GetPendingConnectionsAsync(currentUser.Id);
-        }
-        catch
-        {
-            return new List<ConnectionDto>();
-        }
+        // This method cannot get pending requests without a userId
+        // Use GetPendingConnectionsAsync(userId) instead
+        _logger.LogWarning("GetPendingRequestsAsync called without userId - returning empty list. Use GetPendingConnectionsAsync(userId) instead.");
+        return new List<ConnectionDto>();
     }
 
     public async Task<IEnumerable<ConnectionDto>> GetPendingConnectionsAsync(Guid userId)
     {
+        if (userId == Guid.Empty)
+        {
+            _logger.LogWarning("GetPendingConnectionsAsync: userId is empty");
+            return new List<ConnectionDto>();
+        }
+        
         // Correct endpoint is /api/connections/{userId}/pending-requests
         var endpoint = $"/api/connections/{userId}/pending-requests";
         _logger.LogInformation("Getting pending connections from {Endpoint}", endpoint);
         
-        var apiConnections = await GetAsync<IEnumerable<ApiConnectionDto>>(endpoint);
-        
-        if (apiConnections == null || !apiConnections.Any())
+        try
         {
+            var apiConnections = await GetAsync<IEnumerable<ApiConnectionDto>>(endpoint);
+            
+            if (apiConnections == null || !apiConnections.Any())
+            {
+                return new List<ConnectionDto>();
+            }
+            
+            return apiConnections.Select(c => MapApiConnectionDtoToWebConnectionDto(c, userId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error getting pending connections for user {UserId}", userId);
             return new List<ConnectionDto>();
         }
-        
-        return apiConnections.Select(c => MapApiConnectionDtoToWebConnectionDto(c, userId)).ToList();
     }
 
     public async Task<IEnumerable<UserDto>> GetConnectionSuggestionsAsync(Guid userId)
     {
-        // Correct endpoint is /api/connections/{userId}/recommendations
-        var endpoint = $"/api/connections/{userId}/recommendations";
-        var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
-        return result ?? new List<UserDto>();
+        if (userId == Guid.Empty)
+        {
+            _logger.LogWarning("GetConnectionSuggestionsAsync: userId is empty");
+            return new List<UserDto>();
+        }
+        
+        try
+        {
+            // Correct endpoint is /api/connections/{userId}/recommendations
+            var endpoint = $"/api/connections/{userId}/recommendations";
+            var result = await GetAsync<IEnumerable<UserDto>>(endpoint);
+            return result ?? new List<UserDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error getting connection suggestions for user {UserId}", userId);
+            return new List<UserDto>();
+        }
     }
 
     public async Task<IEnumerable<UserDto>> GetRecommendedConnectionsAsync()
     {
-        // This needs a userId - get current user first or return empty
-        try
-        {
-            var currentUser = await GetCurrentUserAsync();
-            if (currentUser?.Id != null && currentUser.Id != Guid.Empty)
-            {
-                return await GetConnectionSuggestionsAsync(currentUser.Id);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not get recommended connections");
-        }
+        // This method cannot get recommendations without a userId
+        // Use GetConnectionSuggestionsAsync(userId) instead
+        _logger.LogWarning("GetRecommendedConnectionsAsync called without userId - returning empty list. Use GetConnectionSuggestionsAsync(userId) instead.");
         return new List<UserDto>();
     }
 

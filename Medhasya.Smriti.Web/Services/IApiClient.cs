@@ -137,7 +137,12 @@ public interface IApiClient
     Task<IEnumerable<ConnectionDto>> GetUserConnectionsAsync(Guid userId);
 
     /// <summary>
-    /// Get pending connection requests
+    /// Get pending connection requests for a user
+    /// </summary>
+    Task<IEnumerable<ConnectionDto>> GetPendingConnectionsAsync(Guid userId);
+
+    /// <summary>
+    /// Get pending connection requests (deprecated - use GetPendingConnectionsAsync)
     /// </summary>
     Task<IEnumerable<ConnectionDto>> GetPendingRequestsAsync();
 
@@ -167,7 +172,12 @@ public interface IApiClient
     Task<string> CheckConnectionStatusAsync(Guid targetUserId);
 
     /// <summary>
-    /// Get recommended connections
+    /// Get connection suggestions/recommendations for a user
+    /// </summary>
+    Task<IEnumerable<UserDto>> GetConnectionSuggestionsAsync(Guid userId);
+
+    /// <summary>
+    /// Get recommended connections (deprecated - use GetConnectionSuggestionsAsync)
     /// </summary>
     Task<IEnumerable<UserDto>> GetRecommendedConnectionsAsync();
 

@@ -15,28 +15,30 @@ public class ConnectionRepository : GenericRepository<Connection>
    : base(context, cache) { }
 
     /// <summary>
-    /// Override GetAllAsync to eagerly load Requester navigation property.
+    /// Override GetAllAsync to eagerly load both Requester and Receiver navigation properties.
     /// This ensures user information is available when querying connections.
     /// OPTIMIZATION: Added AsNoTracking() since these are read-only queries.
     /// </summary>
     public override async Task<IReadOnlyList<Connection>> GetAllAsync()
     {
-     return await _dbSet
-   .Include(c => c.Requester)
-     .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
+        return await _dbSet
+            .Include(c => c.Requester)
+            .Include(c => c.Receiver)  // Include Receiver to get both users' info
+            .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
             .ToListAsync();
     }
 
     /// <summary>
-    /// Override GetByIdAsync to eagerly load Requester navigation property.
+    /// Override GetByIdAsync to eagerly load both Requester and Receiver navigation properties.
     /// OPTIMIZATION: Added AsNoTracking() for read-only queries.
     /// </summary>
     public override async Task<Connection?> GetByIdAsync(Guid id)
     {
         return await _dbSet
-   .Include(c => c.Requester)
-.AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
- .FirstOrDefaultAsync(c => c.Id == id);
+            .Include(c => c.Requester)
+            .Include(c => c.Receiver)  // Include Receiver to get both users' info
+            .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
+            .FirstOrDefaultAsync(c => c.Id == id);
     }
 
     /// <summary>
@@ -53,19 +55,20 @@ public class ConnectionRepository : GenericRepository<Connection>
       .FirstOrDefaultAsync(c => c.Id == id);
     }
 
-  /// <summary>
-    /// Get pending connection requests for a user with requester information.
+    /// <summary>
+    /// Get pending connection requests for a user with both users' information.
     /// Optimized query that filters and orders at database level.
     /// OPTIMIZATION: Added AsNoTracking() and OrderByDescending for proper sorting.
     /// </summary>
     public async Task<IReadOnlyList<Connection>> GetPendingRequestsForUserAsync(Guid userId)
     {
- return await _dbSet
-  .Where(c => c.ReceiverId == userId && c.Status == ConnectionStatus.Pending)
-     .Include(c => c.Requester)
-          .OrderByDescending(c => c.CreatedAt)
-   .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
-        .ToListAsync();
+        return await _dbSet
+            .Where(c => c.ReceiverId == userId && c.Status == ConnectionStatus.Pending)
+            .Include(c => c.Requester)
+            .Include(c => c.Receiver)  // Include Receiver for completeness
+            .OrderByDescending(c => c.CreatedAt)
+            .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
+            .ToListAsync();
     }
 
     /// <summary>
@@ -78,22 +81,23 @@ public class ConnectionRepository : GenericRepository<Connection>
         return await _dbSet
             .Include(c => c.Requester)
             .Include(c => c.Receiver)
-   .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
- .ToListAsync();
+            .AsNoTracking()  // OPTIMIZATION: Read-only queries don't need tracking
+            .ToListAsync();
     }
 
     /// <summary>
-  /// Get connections for a user (both incoming and outgoing) with requester information.
+    /// Get connections for a user (both incoming and outgoing) with both users' information.
     /// Filtered and ordered at database level for optimal performance.
     /// OPTIMIZATION: Database-level filtering and AsNoTracking().
     /// </summary>
     public async Task<IReadOnlyList<Connection>> GetUserConnectionsAsync(Guid userId, string? status = null)
-  {
+    {
         var query = _dbSet
-    .Where(c => (c.RequesterId == userId || c.ReceiverId == userId) &&
-                (string.IsNullOrEmpty(status) || c.Status.ToString() == status))
-   .Include(c => c.Requester)
-    .OrderByDescending(c => c.CreatedAt)
+            .Where(c => (c.RequesterId == userId || c.ReceiverId == userId) &&
+                        (string.IsNullOrEmpty(status) || c.Status.ToString() == status))
+            .Include(c => c.Requester)
+            .Include(c => c.Receiver)  // Include Receiver to get both users' info
+            .OrderByDescending(c => c.CreatedAt)
             .AsNoTracking();  // OPTIMIZATION: Read-only queries don't need tracking
 
         return await query.ToListAsync();

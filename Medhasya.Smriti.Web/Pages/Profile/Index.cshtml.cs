@@ -37,6 +37,18 @@ public class IndexModel : PageModel
         User = await _apiClient.GetCurrentUserAsync();
          }
 
+            // Handle case when user is not found
+            if (User == null)
+            {
+                _logger.LogWarning("User not found for id: {UserId}", id);
+                ModelState.AddModelError("", "User profile not found. Please provide a valid user ID.");
+                RecentConnections = new List<UserDto>();
+                Skills = new List<string>();
+                Experiences = new List<ExperienceDto>();
+                Education = new List<EducationDto>();
+                return;
+            }
+
             // Get recent connections
      RecentConnections = (await _apiClient.GetUserConnectionsAsync(User.Id))
     .Select(c => c.ConnectedUser)
