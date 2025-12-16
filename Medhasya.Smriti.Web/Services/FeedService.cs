@@ -19,6 +19,7 @@ public interface IFeedService
     Task UnlikePostAsync(Guid postId, Guid userId);
     Task<int> GetPostLikeCountAsync(Guid postId);
     Task<bool> IsPostLikedByUserAsync(Guid postId, Guid userId);
+    Task<IEnumerable<UserDto>> GetPostLikesAsync(Guid postId);
     Task<IEnumerable<CommentDto>> GetPostCommentsAsync(Guid postId);
     Task<CommentDto> CreateCommentAsync(Guid postId, string content, Guid userId);
     Task<CommentDto> UpdateCommentAsync(Guid commentId, string content);
@@ -274,6 +275,25 @@ public class FeedService : IFeedService
         catch (Exception ex)
         {
             _logger.LogError(ex, $"Error checking if post {postId} is liked");
+            throw;
+        }
+    }
+
+    public async Task<IEnumerable<UserDto>> GetPostLikesAsync(Guid postId)
+    {
+        try
+        {
+            if (postId == Guid.Empty)
+                throw new ArgumentException("Invalid post ID", nameof(postId));
+
+            _logger.LogInformation("Fetching likes for post: {PostId}", postId);
+            var users = await _apiClient.GetPostLikesAsync(postId);
+            _logger.LogInformation("Successfully fetched {Count} likes", users.Count());
+            return users;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching likes for post {PostId}", postId);
             throw;
         }
     }

@@ -154,4 +154,35 @@ public class UsersController : ControllerBase
             });
         }
     }
+
+    /// <summary>
+    /// Searches for users by name or email.
+    /// </summary>
+    /// <param name="query">The search query string.</param>
+    /// <param name="pageNumber">Page number (default 1).</param>
+    /// <param name="pageSize">Page size (default 20).</param>
+    /// <returns>A list of users matching the search criteria.</returns>
+    /// <response code="200">Returns the list of matching users.</response>
+    [HttpGet("search")]
+    [ProducesResponseType(typeof(IEnumerable<User>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Search(
+        [FromQuery] string query = "",
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return Ok(new List<User>());
+        }
+
+        var searchQuery = new SearchUsersQuery
+        {
+            SearchTerm = query,
+            PageNumber = pageNumber,
+            PageSize = pageSize
+        };
+
+        var users = await _mediator.Send(searchQuery);
+        return Ok(users);
+    }
 }

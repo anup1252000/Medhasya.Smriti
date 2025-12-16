@@ -1,177 +1,368 @@
 @page
 @model IndexModel
 @{
-    ViewData["Title"] = "Medhasya - Professional Social Network";
+    ViewData["Title"] = Model.IsAuthenticated ? "Home - Medhasya" : "Medhasya - Professional Social Network";
 }
 
-<link rel="stylesheet" href="~/css/homepage.css" />
-
-<div class="homepage-wrapper">
-    <!-- Hero Section -->
-    <section class="hero-section">
-        <div class="container py-5">
-   <div class="row align-items-center min-vh-75">
-     <div class="col-lg-6 mb-4 mb-lg-0">
-   <div class="hero-content fade-in">
- <h1 class="hero-title mb-4">
-       Connect with <span class="gradient-text">Professionals</span>
-         </h1>
-       <p class="hero-subtitle mb-4">
-    Share insights, build meaningful connections, and grow your professional network on Medhasya – the platform designed for professionals like you.
-      </p>
-   <div class="hero-actions d-flex gap-3 flex-wrap">
-         <a href="/Feed" class="btn btn-primary btn-lg rounded-pill">
-     <i class="bi bi-rocket-fill"></i> Get Started
-      </a>
-  <a href="#features" class="btn btn-outline-primary btn-lg rounded-pill">
-           <i class="bi bi-arrow-down"></i> Learn More
-       </a>
-    </div>
- </div>
-  </div>
-      <div class="col-lg-6">
-      <div class="hero-graphic fade-in-right">
-           <div class="graphic-container">
-     <i class="bi bi-people-fill"></i>
-       </div>
-          </div>
-       </div>
-   </div>
-        </div>
-    </section>
-
-    <!-- Features Section -->
-  <section id="features" class="features-section py-5">
-        <div class="container">
-       <div class="text-center mb-5">
-    <h2 class="section-title mb-3">Why Choose Medhasya?</h2>
-    <p class="section-subtitle">Everything you need to build a professional network</p>
-   </div>
-
-      <div class="row g-4">
-        <!-- Feature 1 -->
- <div class="col-md-6 col-lg-3">
-     <div class="feature-card fade-in">
-     <div class="feature-icon">
-<i class="bi bi-chat-dots"></i>
-  </div>
-    <h5 class="feature-title">Share & Discuss</h5>
-   <p class="feature-desc">Post updates, share insights, and engage in meaningful discussions with professionals in your network.</p>
-          </div>
-</div>
-
-       <!-- Feature 2 -->
- <div class="col-md-6 col-lg-3">
-        <div class="feature-card fade-in">
-<div class="feature-icon">
-   <i class="bi bi-person-heart"></i>
-       </div>
-     <h5 class="feature-title">Build Connections</h5>
-             <p class="feature-desc">Connect with like-minded professionals, expand your network, and discover new opportunities.</p>
+@if (Model.IsAuthenticated)
+{
+    <!-- Authenticated User View - Show Feed -->
+    <link rel="stylesheet" href="~/css/feed-page.css" />
+    
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Left Sidebar - User Profile Card -->
+            <div class="col-lg-3 d-none d-lg-block">
+                <div class="sidebar-card sticky-top" style="top: 80px;">
+                    <div class="profile-card text-center p-4">
+                        <div class="profile-avatar-large mx-auto mb-3">
+                            @(Model.CurrentUser?.FirstName?[0] ?? 'U')
+                        </div>
+                        <h5 class="fw-bold mb-1">@(Model.CurrentUser?.FullName ?? "User")</h5>
+                        <p class="text-muted small mb-3">@(Model.CurrentUser?.Bio ?? "Welcome to Medhasya!")</p>
+                        <a href="/Profile" class="btn btn-outline-primary btn-sm w-100">
+                            <i class="bi bi-person"></i> View Profile
+                        </a>
+                    </div>
+                    
+                    <div class="quick-links mt-3 p-3">
+                        <a href="/Connections" class="quick-link">
+                            <i class="bi bi-people"></i>
+                            <span>My Connections</span>
+                        </a>
+                        <a href="/Notifications" class="quick-link">
+                            <i class="bi bi-bell"></i>
+                            <span>Notifications</span>
+                        </a>
+                        <a href="/Search" class="quick-link">
+                            <i class="bi bi-search"></i>
+                            <span>Search</span>
+                        </a>
+                    </div>
+                </div>
             </div>
-   </div>
 
-      <!-- Feature 3 -->
-     <div class="col-md-6 col-lg-3">
-    <div class="feature-card fade-in">
-           <div class="feature-icon">
-  <i class="bi bi-search"></i>
-</div>
-   <h5 class="feature-title">Advanced Search</h5>
-         <p class="feature-desc">Find professionals, topics, and opportunities with our powerful advanced search and filtering tools.</p>
-      </div>
-  </div>
+            <!-- Main Feed -->
+            <div class="col-lg-6 col-md-8">
+                <!-- Compose Box -->
+                <div class="compose-box fade-in mb-4">
+                    <div class="d-flex gap-3">
+                        <div class="post-avatar">@(Model.CurrentUser?.FirstName?[0] ?? 'U')</div>
+                        <div class="flex-grow-1">
+                            <form id="composeForm" method="post" action="/Feed?handler=Create" enctype="multipart/form-data">
+                                <textarea class="compose-input" id="postContent" name="content" placeholder="What's on your mind?"></textarea>
+                                
+                                <input type="file" id="imageInput" name="image" style="display: none;" accept="image/*" />
+                                
+                                <div id="imagePreviewContainer" style="display: none; margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 8px;">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img id="imagePreviewImg" src="" alt="Preview" style="max-height: 100px; max-width: 150px; object-fit: cover; border-radius: 8px;" />
+                                        <div class="flex-grow-1">
+                                            <small id="imageFileName" class="text-muted"></small>
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeImagePreview()">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <div class="compose-actions">
+                                    <div class="compose-toolbar">
+                                        <button type="button" class="toolbar-btn" id="btnImage" title="Add Image">
+                                            <i class="bi bi-image"></i>
+                                        </button>
+                                        <button type="button" class="toolbar-btn" id="btnEmoji" title="Add Emoji">
+                                            <i class="bi bi-emoji-smile"></i>
+                                        </button>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-send-fill"></i> Post
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
 
-  <!-- Feature 4 -->
-      <div class="col-md-6 col-lg-3">
-             <div class="feature-card fade-in">
-      <div class="feature-icon">
-     <i class="bi bi-bell"></i>
-      </div>
-      <h5 class="feature-title">Real-Time Updates</h5>
-     <p class="feature-desc">Stay updated with instant notifications about likes, comments, and new connection requests.</p>
-  </div>
-     </div>
+                <!-- Error Message -->
+                @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+                {
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        @Model.ErrorMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+
+                <!-- Posts Feed -->
+                <div id="feedContainer">
+                    @if (Model.Posts != null && Model.Posts.Any())
+                    {
+                        <h6 class="text-muted mb-3">
+                            <i class="bi bi-rss"></i> Posts from your connections
+                        </h6>
+                        
+                        @foreach (var post in Model.Posts)
+                        {
+                            <div class="post-card fade-in" data-post-id="@post.Id">
+                                <!-- Post Header -->
+                                <div class="post-header">
+                                    <div class="post-avatar">@(post.User?.FirstName?[0] ?? '?')</div>
+                                    <div class="flex-grow-1">
+                                        @if (post.User != null)
+                                        {
+                                            <h6 class="mb-0 fw-bold">
+                                                <a href="/Profile?id=@post.UserId" class="text-decoration-none text-dark">
+                                                    @post.User.FullName
+                                                </a>
+                                            </h6>
+                                        }
+                                        else
+                                        {
+                                            <h6 class="mb-0 fw-bold text-muted">Unknown User</h6>
+                                        }
+                                        <small class="text-muted">
+                                            <i class="bi bi-clock"></i> @post.CreatedAt.ToString("MMM d, yyyy h:mm tt")
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <!-- Post Content -->
+                                @if (!string.IsNullOrWhiteSpace(post.Content))
+                                {
+                                    <div class="post-content">
+                                        @Html.Raw(post.Content)
+                                    </div>
+                                }
+
+                                <!-- Post Image -->
+                                @if (!string.IsNullOrEmpty(post.ImageUrl))
+                                {
+                                    <div class="post-image-container">
+                                        <img src="@post.ImageUrl" alt="Post image" class="post-image" loading="lazy" 
+                                             onerror="this.style.display='none'" />
+                                    </div>
+                                }
+
+                                <!-- Post Stats -->
+                                <div class="post-stats d-flex justify-content-between text-muted small px-4 py-2">
+                                    <a href="javascript:void(0)" class="text-decoration-none text-muted" 
+                                       onclick="showLikedBy('@post.Id')" title="Click to see who liked">
+                                        <i class="bi bi-heart-fill" style="color: #ef4444;"></i> 
+                                        <span class="like-count">@post.LikeCount</span> Likes
+                                    </a>
+                                    <a href="javascript:void(0)" class="text-decoration-none text-muted"
+                                       onclick="toggleComments('@post.Id')" title="Click to view comments">
+                                        <i class="bi bi-chat-fill" style="color: #7c3aed;"></i> 
+                                        <span class="comment-count">@post.CommentCount</span> Comments
+                                    </a>
+                                </div>
+
+                                <!-- Post Actions -->
+                                <div class="post-actions">
+                                    <button type="button" class="post-action-btn @(post.IsLikedByUser ? "liked" : "")" 
+                                            onclick="likePost('@post.Id', this)" data-post-id="@post.Id">
+                                        <i class="bi @(post.IsLikedByUser ? "bi-heart-fill" : "bi-heart")"></i>
+                                        <span>Like</span>
+                                    </button>
+                                    <button type="button" class="post-action-btn" onclick="openCommentForm('@post.Id')">
+                                        <i class="bi bi-chat-dots"></i>
+                                        <span>Comment</span>
+                                    </button>
+                                    <button type="button" class="post-action-btn" onclick="sharePost('@post.Id')">
+                                        <i class="bi bi-share"></i>
+                                        <span>Share</span>
+                                    </button>
+                                </div>
+
+                                <!-- Inline Comment Form -->
+                                <div id="commentForm-@post.Id" class="comment-form" style="display: none; padding: 12px 20px; border-top: 1px solid #f5f7ff; background: #fafbff;">
+                                    <div class="d-flex gap-2">
+                                        <textarea class="form-control form-control-sm" placeholder="Write a comment..." style="border-color: #e8ecff; border-radius: 6px; resize: none; min-height: 40px;"></textarea>
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="submitComment('@post.Id', this)" style="height: fit-content;">Post</button>
+                                    </div>
+                                </div>
+
+                                <!-- Comments Section -->
+                                <div id="comments-@post.Id" class="comments-section" style="display: none;">
+                                    <div class="comments-loading text-center py-3">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                        <span class="ms-2 text-muted">Loading comments...</span>
+                                    </div>
+                                    <div class="comments-list"></div>
+                                </div>
+
+                                <!-- Likes Modal -->
+                                <div id="likesModal-@post.Id" class="likes-modal" style="display: none;">
+                                    <div class="likes-modal-content">
+                                        <div class="likes-modal-header d-flex justify-content-between align-items-center">
+                                            <h6 class="mb-0 fw-bold">People who liked this</h6>
+                                            <button type="button" class="btn-close" onclick="hideLikedBy('@post.Id')"></button>
+                                        </div>
+                                        <div class="likes-list"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="empty-feed-state text-center py-5">
+                            <div class="empty-icon mb-3">
+                                <i class="bi bi-people" style="font-size: 64px; color: #a78bfa;"></i>
+                            </div>
+                            <h4 class="fw-bold">No posts yet</h4>
+                            <p class="text-muted mb-4">Start connecting with people to see their posts in your feed!</p>
+                            <a href="/Connections" class="btn btn-primary">
+                                <i class="bi bi-people-fill"></i> Find Connections
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Right Sidebar -->
+            <div class="col-lg-3 col-md-4 d-none d-md-block">
+                <div class="sidebar-card sticky-top" style="top: 80px;">
+                    <div class="p-3">
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-lightning"></i> Quick Actions
+                        </h6>
+                        <div class="d-grid gap-2">
+                            <a href="/Connections" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-person-plus"></i> Find Connections
+                            </a>
+                            <a href="/Search" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-search"></i> Search People
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-2">
+                    
+                    <div class="p-3">
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-hash"></i> Trending Topics
+                        </h6>
+                        <div class="trending-tags">
+                            <span class="badge bg-light text-dark me-1 mb-1">#Technology</span>
+                            <span class="badge bg-light text-dark me-1 mb-1">#Career</span>
+                            <span class="badge bg-light text-dark me-1 mb-1">#Innovation</span>
+                            <span class="badge bg-light text-dark me-1 mb-1">#Leadership</span>
+                            <span class="badge bg-light text-dark me-1 mb-1">#Growth</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    </section>
 
-    <!-- Stats Section -->
-<section class="stats-section py-5">
-        <div class="container">
-      <div class="row text-center">
-        <div class="col-md-6 col-lg-3 mb-4">
-       <div class="stat-box fade-in">
-  <div class="stat-number">10K+</div>
-  <div class="stat-text">Active Users</div>
-</div>
-       </div>
-  <div class="col-md-6 col-lg-3 mb-4">
-        <div class="stat-box fade-in">
-      <div class="stat-number">50K+</div>
-        <div class="stat-text">Connections Made</div>
-    </div>
-      </div>
-           <div class="col-md-6 col-lg-3 mb-4">
-        <div class="stat-box fade-in">
-     <div class="stat-number">100K+</div>
-            <div class="stat-text">Posts Shared</div>
-          </div>
-       </div>
-   <div class="col-md-6 col-lg-3 mb-4">
-           <div class="stat-box fade-in">
-        <div class="stat-number">24/7</div>
-          <div class="stat-text">Available</div>
-          </div>
-    </div>
-     </div>
-    </div>
-    </section>
+    @section Scripts {
+        <script src="~/js/feed-interactions.js"></script>
+    }
+}
+else
+{
+    <!-- Non-Authenticated View - Landing Page -->
+    <link rel="stylesheet" href="~/css/homepage.css" />
 
-  <!-- How It Works Section -->
-    <section class="how-it-works py-5 bg-light">
-  <div class="container">
-<div class="text-center mb-5">
-       <h2 class="section-title mb-3">How It Works</h2>
-        <p class="section-subtitle">Get started in 3 simple steps</p>
-  </div>
+    <div class="homepage-wrapper">
+        <!-- Hero Section -->
+        <section class="hero-section">
+            <div class="container py-5">
+                <div class="row align-items-center min-vh-75">
+                    <div class="col-lg-6 mb-4 mb-lg-0">
+                        <div class="hero-content fade-in">
+                            <h1 class="hero-title mb-4">
+                                Connect with <span class="gradient-text">Professionals</span>
+                            </h1>
+                            <p class="hero-subtitle mb-4">
+                                Share insights, build meaningful connections, and grow your professional network on Medhasya – the platform designed for professionals like you.
+                            </p>
+                            <div class="hero-actions d-flex gap-3 flex-wrap">
+                                <a href="/Account/Login" class="btn btn-primary btn-lg rounded-pill">
+                                    <i class="bi bi-box-arrow-in-right"></i> Sign In
+                                </a>
+                                <a href="/Account/Register" class="btn btn-outline-primary btn-lg rounded-pill">
+                                    <i class="bi bi-person-plus"></i> Join Now
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="hero-graphic fade-in-right">
+                            <div class="graphic-container">
+                                <i class="bi bi-people-fill"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-      <div class="row g-4">
-            <div class="col-md-4">
-  <div class="step-card fade-in">
-       <div class="step-number">1</div>
-       <h5>Create Profile</h5>
-            <p>Set up your professional profile with your skills, experience, and interests.</p>
-   </div>
+        <!-- Features Section -->
+        <section id="features" class="features-section py-5">
+            <div class="container">
+                <div class="text-center mb-5">
+                    <h2 class="section-title mb-3">Why Choose Medhasya?</h2>
+                    <p class="section-subtitle">Everything you need to build a professional network</p>
+                </div>
+
+                <div class="row g-4">
+                    <div class="col-md-6 col-lg-3">
+                        <div class="feature-card fade-in">
+                            <div class="feature-icon">
+                                <i class="bi bi-chat-dots"></i>
+                            </div>
+                            <h5 class="feature-title">Share & Discuss</h5>
+                            <p class="feature-desc">Post updates, share insights, and engage in meaningful discussions.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <div class="feature-card fade-in">
+                            <div class="feature-icon">
+                                <i class="bi bi-person-heart"></i>
+                            </div>
+                            <h5 class="feature-title">Build Connections</h5>
+                            <p class="feature-desc">Connect with professionals and expand your network.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <div class="feature-card fade-in">
+                            <div class="feature-icon">
+                                <i class="bi bi-heart"></i>
+                            </div>
+                            <h5 class="feature-title">Like & Comment</h5>
+                            <p class="feature-desc">Engage with posts through likes and meaningful comments.</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6 col-lg-3">
+                        <div class="feature-card fade-in">
+                            <div class="feature-icon">
+                                <i class="bi bi-bell"></i>
+                            </div>
+                            <h5 class="feature-title">Real-Time Updates</h5>
+                            <p class="feature-desc">Stay updated with instant notifications.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA Section -->
+        <section class="cta-section py-5 bg-primary text-white">
+            <div class="container text-center">
+                <h2 class="mb-3">Ready to get started?</h2>
+                <p class="mb-4">Join thousands of professionals on Medhasya today.</p>
+                <a href="/Account/Register" class="btn btn-light btn-lg rounded-pill">
+                    <i class="bi bi-person-plus"></i> Create Your Account
+                </a>
+            </div>
+        </section>
     </div>
-      <div class="col-md-4">
-       <div class="step-card fade-in">
-     <div class="step-number">2</div>
-         <h5>Find Professionals</h5>
-       <p>Search and connect with professionals who share your interests and goals.</p>
-   </div>
-  </div>
-      <div class="col-md-4">
-             <div class="step-card fade-in">
-     <div class="step-number">3</div>
-         <h5>Engage & Grow</h5>
-      <p>Share posts, engage in discussions, and grow your professional network.</p>
-      </div>
-   </div>
-       </div>
-     </div>
-    </section>
-
-  <!-- CTA Section -->
-    <section class="cta-section py-5">
-    <div class="container">
-            <div class="cta-content text-center">
-    <h2 class="mb-3">Ready to Get Started?</h2>
-    <p class="mb-4">Join thousands of professionals already on Medhasya</p>
-      <a href="/Feed" class="btn btn-primary btn-lg rounded-pill">
-          <i class="bi bi-play-fill"></i> Start Now
-    </a>
-     </div>
-        </div>
-    </section>
-</div>
+}

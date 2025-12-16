@@ -269,62 +269,72 @@
             btn.disabled = true;
             btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Connecting...';
 
-            fetch(`/api/connections/send`, {
-     method: 'POST',
-  headers: {
-              'Content-Type': 'application/json'
-      },
-           body: JSON.stringify({ targetUserId: userId })
-        })
-       .then(response => {
-     if (response.ok) {
+            // Use the Search page handler which goes through the ApiClient
+            fetch(`/Search?handler=Connect`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ targetUserId: userId })
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
                     btn.innerHTML = '<i class="bi bi-check-circle"></i> Requested';
                     btn.classList.add('btn-success');
                     btn.classList.remove('btn-primary');
                     // Cache the action
                     const cacheKey = `${cachePrefix}connection_${userId}`;
                     localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now() }));
-    } else {
-             alert('Failed to send connection request');
+                } else {
+                    console.error('Connection request failed:', result.message);
+                    alert(result.message || 'Failed to send connection request');
                     btn.disabled = false;
                     btn.innerHTML = '<i class="bi bi-person-plus"></i> Connect';
-           }
-      })
-           .catch(error => {
-    console.error('Error:', error);
-  alert('Error sending connection request');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error sending connection request');
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bi bi-person-plus"></i> Connect';
-           });
+            });
         }
 
         function likePost(postId) {
             const btn = event.target.closest('button');
             const likeCount = btn.querySelector('.like-count');
             
-     fetch(`/api/posts/${postId}/like`, {
-   method: 'POST',
-          headers: {
-    'Content-Type': 'application/json'
-         }
-    })
-      .then(response => {
-       if (response.ok) {
-                    btn.classList.toggle('liked');
+            // Use the Feed page handler which handles authentication
+            fetch(`/Feed?handler=Like`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ postId: postId })
+            })
+            .then(response => {
+                if (response.ok) {
+                    return response.json();
+                }
+                throw new Error('Failed to like post');
+            })
+            .then(result => {
+                btn.classList.toggle('liked');
+                if (result.likeCount !== undefined) {
+                    likeCount.textContent = result.likeCount;
+                } else {
                     const currentCount = parseInt(likeCount.textContent);
                     likeCount.textContent = btn.classList.contains('liked') ? currentCount + 1 : currentCount - 1;
-                    // Cache the action
-                    const cacheKey = `${cachePrefix}like_${postId}`;
-                    localStorage.setItem(cacheKey, JSON.stringify({ timestamp: Date.now() }));
-    } else {
-                    alert('Failed to like post');
                 }
-           })
-     .catch(error => {
+            })
+            .catch(error => {
                 console.error('Error:', error);
                 alert('Error liking post');
             });
-      }
+        }
 
         function openCommentModal(postId) {
             // Implementation for comment modal

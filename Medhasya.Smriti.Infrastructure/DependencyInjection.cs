@@ -81,6 +81,7 @@ services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
  services.AddScoped<INotificationRepository, NotificationRepository>();
    services.AddScoped<IFollowRepository, FollowRepository>();
+   services.AddScoped<ILikeRepository, LikeRepository>();
 
         // Register generic repositories for CRUD operations
   services.AddScoped<IRepository<Like>, LikeRepository>();

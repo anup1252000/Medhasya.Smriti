@@ -173,13 +173,31 @@ return CreatedAtAction(nameof(GetById), new { id = postId }, postId);
     /// <response code="404">If the post is not found.</response>
     [HttpGet("{postId}/likes/count")]
     [Produces("application/json", "application/x-msgpack")]
-[ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
- [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<int>> GetLikeCount(Guid postId)
     {
         var query = new GetPostLikeCountQuery { PostId = postId };
-  var count = await _mediator.Send(query);
-      return Ok(count);
+        var count = await _mediator.Send(query);
+        return Ok(count);
+    }
+
+    /// <summary>
+    /// Gets the list of users who liked a specific post.
+    /// </summary>
+    /// <param name="postId">The unique identifier of the post.</param>
+    /// <returns>List of users who liked the post.</returns>
+    /// <response code="200">Returns the list of users who liked the post.</response>
+    /// <response code="404">If the post is not found.</response>
+    [HttpGet("{postId}/likes")]
+    [Produces("application/json", "application/x-msgpack")]
+    [ProducesResponseType(typeof(IReadOnlyList<UserLikeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<UserLikeDto>>> GetLikes(Guid postId)
+    {
+        var query = new GetPostLikesQuery { PostId = postId };
+        var users = await _mediator.Send(query);
+        return Ok(users);
     }
 
     /// <summary>
@@ -198,6 +216,6 @@ return CreatedAtAction(nameof(GetById), new { id = postId }, postId);
     {
         var query = new IsPostLikedByUserQuery { PostId = postId, UserId = userId };
         var isLiked = await _mediator.Send(query);
-     return Ok(isLiked);
+        return Ok(isLiked);
     }
 }

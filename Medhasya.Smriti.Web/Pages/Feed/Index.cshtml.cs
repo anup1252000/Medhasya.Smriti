@@ -108,6 +108,82 @@ public class IndexModel : PageModel
     }
 
     /// <summary>
+    /// GET handler - Get comments for a post
+    /// </summary>
+    public async Task<IActionResult> OnGetGetCommentsAsync(Guid postId)
+    {
+        try
+        {
+            if (postId == Guid.Empty)
+            {
+                return new JsonResult(new { success = false, message = "Invalid post ID" });
+            }
+
+            _logger.LogInformation("Loading comments for post: {PostId}", postId);
+            var comments = await _feedService.GetPostCommentsAsync(postId);
+            
+            return new JsonResult(new { 
+                success = true, 
+                comments = comments.Select(c => new {
+                    id = c.Id,
+                    postId = c.PostId,
+                    userId = c.UserId,
+                    content = c.Content,
+                    createdAt = c.CreatedAt,
+                    user = c.User != null ? new {
+                        id = c.User.Id,
+                        firstName = c.User.FirstName ?? "Unknown",
+                        lastName = c.User.LastName ?? "",
+                        fullName = c.User.FullName ?? "Unknown User"
+                    } : new {
+                        id = Guid.Empty,
+                        firstName = "Unknown",
+                        lastName = "",
+                        fullName = "Unknown User"
+                    }
+                })
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error loading comments for post {PostId}", postId);
+            return new JsonResult(new { success = false, message = "Failed to load comments" });
+        }
+    }
+
+    /// <summary>
+    /// GET handler - Get users who liked a post
+    /// </summary>
+    public async Task<IActionResult> OnGetGetLikesAsync(Guid postId)
+    {
+        try
+        {
+            if (postId == Guid.Empty)
+            {
+                return new JsonResult(new { success = false, message = "Invalid post ID" });
+            }
+
+            _logger.LogInformation("Loading likes for post: {PostId}", postId);
+            var likedBy = await _feedService.GetPostLikesAsync(postId);
+            
+            return new JsonResult(new { 
+                success = true, 
+                likedBy = likedBy.Select(u => new {
+                    userId = u.Id,
+                    firstName = u.FirstName ?? "Unknown",
+                    lastName = u.LastName ?? "",
+                    fullName = u.FullName ?? "Unknown User"
+                })
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error loading likes for post {PostId}", postId);
+            return new JsonResult(new { success = false, message = "Failed to load likes" });
+        }
+    }
+
+    /// <summary>
     /// POST handler - Create a new post with optional image
     /// </summary>
     public async Task<IActionResult> OnPostCreateAsync(string content, IFormFile? image)

@@ -106,6 +106,7 @@ throw new ArgumentException("UserId cannot be empty", nameof(userId));
 
     /// <summary>
     /// Retrieves the user's feed - posts from the user and their connections.
+    /// OPTIMIZED: Pre-fetch connection IDs to avoid complex subqueries
     /// </summary>
     public async Task<IReadOnlyList<Post>> GetFeedForUserAsync(Guid userId, int page = 1, int pageSize = 10)
     {
@@ -121,13 +122,22 @@ throw new ArgumentException("UserId cannot be empty", nameof(userId));
             entry.SetAbsoluteExpiration(TimeSpan.FromMinutes(2));
             entry.SetPriority(CacheItemPriority.Normal);
 
+            // Step 1: Get connected user IDs (much faster than subquery)
+            var connectedUserIds = await _context.Set<Connection>()
+                .Where(c => (c.RequesterId == userId || c.ReceiverId == userId) 
+                    && c.Status == ConnectionStatus.Accepted)
+                .Select(c => c.RequesterId == userId ? c.ReceiverId : c.RequesterId)
+                .Distinct()
+                .ToListAsync();
+
+            // Add current user to the list
+            connectedUserIds.Add(userId);
+
+            // Step 2: Get posts from these users (simple IN clause - very fast)
             return await _dbSet
-                .Where(p => p.UserId == userId || 
-                    p.User.Connections.Any(c => 
-                        (c.RequesterId == userId || c.ReceiverId == userId) && 
-                        c.Status == ConnectionStatus.Accepted))
+                .Where(p => connectedUserIds.Contains(p.UserId))
                 .Include(p => p.User)
-                .Include(p => p.Comments.Take(5))
+                .Include(p => p.Comments.Take(3))  // Reduced from 5 to 3 for performance
                 .Include(p => p.Likes)
                 .AsSplitQuery()
                 .OrderByDescending(p => p.CreatedAt)

@@ -31,13 +31,24 @@ public class LocalBlobStorageService : IBlobStorageService
     {
         try
         {
-            _logger.LogInformation("Uploading image locally: {FileName} for user {UserId}", fileName, userId);
+            _logger.LogInformation("=== LOCAL BLOB STORAGE: Starting image upload ===");
+            _logger.LogInformation("FileName: {FileName}, UserId: {UserId}", fileName, userId);
+            _logger.LogInformation("WebRootPath: {WebRootPath}", _environment.WebRootPath);
+            _logger.LogInformation("UploadsFolder: {UploadsFolder}", _uploadsFolder);
+
+            // Ensure base uploads folder exists
+            if (!Directory.Exists(_uploadsFolder))
+            {
+                Directory.CreateDirectory(_uploadsFolder);
+                _logger.LogInformation("Created uploads folder: {UploadsFolder}", _uploadsFolder);
+            }
 
             // Create user-specific folder
             var userFolder = Path.Combine(_uploadsFolder, userId.ToString());
             if (!Directory.Exists(userFolder))
             {
                 Directory.CreateDirectory(userFolder);
+                _logger.LogInformation("Created user folder: {UserFolder}", userFolder);
             }
 
             // Generate unique file name
@@ -45,14 +56,31 @@ public class LocalBlobStorageService : IBlobStorageService
             var uniqueFileName = $"{Guid.NewGuid()}{extension}";
             var filePath = Path.Combine(userFolder, uniqueFileName);
 
+            _logger.LogInformation("Saving file to: {FilePath}", filePath);
+            _logger.LogInformation("Image stream length: {Length} bytes", imageStream.Length);
+
             // Save the file
             imageStream.Position = 0;
-            using var fileStream = new FileStream(filePath, FileMode.Create);
-            await imageStream.CopyToAsync(fileStream);
+            using (var fileStream = new FileStream(filePath, FileMode.Create))
+            {
+                await imageStream.CopyToAsync(fileStream);
+            }
+
+            // Verify file was created
+            if (File.Exists(filePath))
+            {
+                var fileInfo = new FileInfo(filePath);
+                _logger.LogInformation("File saved successfully. Size: {Size} bytes", fileInfo.Length);
+            }
+            else
+            {
+                _logger.LogError("File was NOT created at: {FilePath}", filePath);
+            }
 
             // Return relative URL
             var relativeUrl = $"/uploads/images/{userId}/{uniqueFileName}";
-            _logger.LogInformation("Image saved locally: {Url}", relativeUrl);
+            _logger.LogInformation("=== LOCAL BLOB STORAGE: Image uploaded successfully ===");
+            _logger.LogInformation("Relative URL: {Url}", relativeUrl);
 
             return relativeUrl;
         }

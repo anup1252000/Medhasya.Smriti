@@ -69,6 +69,11 @@ public interface IApiClient
     /// </summary>
     Task<bool> IsPostLikedByUserAsync(Guid postId, Guid userId);
 
+    /// <summary>
+    /// Get users who liked a post
+    /// </summary>
+    Task<IEnumerable<UserDto>> GetPostLikesAsync(Guid postId);
+
     #endregion
 
     #region Comments
@@ -139,7 +144,7 @@ public interface IApiClient
     /// <summary>
     /// Send a connection request
     /// </summary>
-    Task SendConnectionRequestAsync(Guid targetUserId);
+    Task SendConnectionRequestAsync(Guid targetUserId, Guid? requesterId = null);
 
     /// <summary>
     /// Accept a connection request

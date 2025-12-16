@@ -225,6 +225,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseSession();
 
+// Ensure uploads directory exists
+var uploadsPath = Path.Combine(app.Environment.WebRootPath, "uploads", "images");
+if (!Directory.Exists(uploadsPath))
+{
+    Directory.CreateDirectory(uploadsPath);
+}
+
 // Serve static files with caching headers
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -235,7 +242,8 @@ app.UseStaticFiles(new StaticFileOptions
         if (path.EndsWith(".css") || path.EndsWith(".js") || 
             path.EndsWith(".jpg") || path.EndsWith(".jpeg") || 
             path.EndsWith(".png") || path.EndsWith(".gif") || 
-            path.EndsWith(".woff") || path.EndsWith(".woff2"))
+            path.EndsWith(".woff") || path.EndsWith(".woff2") ||
+            path.EndsWith(".webp"))
         {
             ctx.Context.Response.Headers["Cache-Control"] = "public, max-age=31536000, immutable";
             ctx.Context.Response.Headers["Pragma"] = "cache";
