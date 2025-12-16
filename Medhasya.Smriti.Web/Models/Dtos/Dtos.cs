@@ -1,13 +1,16 @@
+using MessagePack;
+
 namespace Medhasya.Smriti.Web.Models.Dtos;
 
 /// <summary>
 /// Data Transfer Object for Post
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class PostDto
 {
     public Guid Id { get; set; }
- public Guid UserId { get; set; }
-  public string? Content { get; set; }
+    public Guid UserId { get; set; }
+    public string? Content { get; set; }
     public UserDto? User { get; set; }
     public string? ImageUrl { get; set; }
     public int LikeCount { get; set; }
@@ -22,6 +25,7 @@ public class PostDto
 /// <summary>
 /// Data Transfer Object for Comment
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class CommentDto
 {
     public Guid Id { get; set; }
@@ -38,12 +42,13 @@ public class CommentDto
 /// <summary>
 /// Data Transfer Object for User
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class UserDto
 {
     public Guid Id { get; set; }
     public string? Email { get; set; }
     public string? FirstName { get; set; }
-  public string? LastName { get; set; }
+    public string? LastName { get; set; }
     public string? Bio { get; set; }
     public string? ProfileImageUrl { get; set; }
     public string? Location { get; set; }
@@ -57,12 +62,14 @@ public class UserDto
     public DateTime? LastSeenAt { get; set; }
     public bool IsOnline { get; set; }
 
+    [IgnoreMember]
     public string FullName => $"{FirstName} {LastName}";
 }
 
 /// <summary>
 /// Data Transfer Object for Connection
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class ConnectionDto
 {
     public Guid Id { get; set; }
@@ -78,6 +85,7 @@ public class ConnectionDto
 /// <summary>
 /// Data Transfer Object for Notification
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class NotificationDto
 {
     public Guid Id { get; set; }
@@ -85,7 +93,7 @@ public class NotificationDto
     public string Type { get; set; } // Like, Comment, Connection, Follow, Mention
     public string Title { get; set; }
     public string Message { get; set; }
-  public Guid? RelatedEntityId { get; set; } // PostId, CommentId, UserId, etc.
+    public Guid? RelatedEntityId { get; set; } // PostId, CommentId, UserId, etc.
     public string RelatedEntityType { get; set; } // Post, Comment, User, Connection
     public UserDto SenderUser { get; set; }
     public bool IsRead { get; set; }
@@ -96,6 +104,7 @@ public class NotificationDto
 /// <summary>
 /// Data Transfer Object for Search Results
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class SearchResultsDto
 {
     public IEnumerable<PostDto> Posts { get; set; } = new List<PostDto>();
@@ -104,12 +113,15 @@ public class SearchResultsDto
     public int TotalUsersCount { get; set; }
     public int CurrentPage { get; set; }
     public int PageSize { get; set; }
+    
+    [IgnoreMember]
     public int TotalPages => (int)Math.Ceiling((double)TotalPostsCount / PageSize);
 }
 
 /// <summary>
 /// Data Transfer Object for Like
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class LikeDto
 {
     public Guid Id { get; set; }
@@ -122,12 +134,13 @@ public class LikeDto
 /// <summary>
 /// Data Transfer Object for Follow
 /// </summary>
+[MessagePackObject(keyAsPropertyName: true)]
 public class FollowDto
 {
     public Guid Id { get; set; }
     public Guid FollowerId { get; set; }
     public Guid FollowingId { get; set; }
     public UserDto Follower { get; set; }
-public UserDto Following { get; set; }
+    public UserDto Following { get; set; }
     public DateTime CreatedAt { get; set; }
 }

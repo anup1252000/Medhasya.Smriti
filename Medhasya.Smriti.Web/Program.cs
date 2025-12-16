@@ -120,11 +120,13 @@ builder.Services.AddRazorPages();
 builder.Services.AddControllers();
 
 // Configure HTTP Client with typed API client
+// Uses MessagePack for binary serialization to improve performance
 var apiUrl = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:7105";
 builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
 {
     client.BaseAddress = new Uri(apiUrl);
-    client.DefaultRequestHeaders.Add("Accept", "application/json");
+    // Prefer MessagePack for better performance, fallback to JSON
+    client.DefaultRequestHeaders.Add("Accept", "application/x-msgpack, application/json;q=0.9");
 })
 .ConfigureHttpClient(client =>
 {

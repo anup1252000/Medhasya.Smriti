@@ -1,12 +1,14 @@
 using Medhasya.Smriti.Web.Models.Dtos;
 using System.Text;
 using System.Text.Json;
+using MessagePack;
 
 namespace Medhasya.Smriti.Web.Services;
 
 /// <summary>
 /// HTTP Client implementation for API communication
 /// Handles all REST API calls to the backend with proper error handling and logging
+/// Uses MessagePack for binary serialization for improved performance
 /// </summary>
 public class ApiClient : IApiClient
 {
@@ -15,9 +17,17 @@ public class ApiClient : IApiClient
     private readonly IConfiguration _configuration;
     private const int MaxRetries = 3;
     private const int InitialDelayMs = 100;
+    private const string MessagePackContentType = "application/x-msgpack";
+    
+    // MessagePack serialization options - use ContractlessStandardResolver to handle classes without [MessagePackObject] attribute
+    private static readonly MessagePackSerializerOptions MessagePackOptions = 
+        MessagePackSerializerOptions.Standard
+            .WithCompression(MessagePackCompression.Lz4BlockArray)
+            .WithResolver(MessagePack.Resolvers.ContractlessStandardResolver.Instance);
 
     // Internal DTO to match API response format
-    private class ApiPostDto
+    [MessagePackObject(keyAsPropertyName: true)]
+    public class ApiPostDto
     {
         public Guid Id { get; set; }
         public Guid UserId { get; set; }
@@ -33,7 +43,8 @@ public class ApiClient : IApiClient
     }
 
     // Internal DTO to match API response format for comments
-    private class ApiCommentDto
+    [MessagePackObject(keyAsPropertyName: true)]
+    public class ApiCommentDto
     {
         public Guid Id { get; set; }
         public Guid PostId { get; set; }
@@ -46,7 +57,8 @@ public class ApiClient : IApiClient
     }
 
     // Internal DTO to match API response format for connections
-    private class ApiConnectionDto
+    [MessagePackObject(keyAsPropertyName: true)]
+    public class ApiConnectionDto
     {
         public Guid Id { get; set; }
         public Guid RequesterId { get; set; }
@@ -167,157 +179,248 @@ public class ApiClient : IApiClient
     #region Helper Methods
 
     private async Task<T> GetAsync<T>(string endpoint)
- {
+    {
         try
         {
-            _logger.LogInformation("GET request: {Endpoint}", endpoint);
-      var response = await _httpClient.GetAsync(endpoint);
+            _logger.LogInformation("GET request (MessagePack): {Endpoint}", endpoint);
+            
+            // Create request with MessagePack Accept header
+            var request = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue(MessagePackContentType));
+            // Also accept JSON as fallback
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json", 0.9));
+            
+            var response = await _httpClient.SendAsync(request);
             
             if (!response.IsSuccessStatusCode)
-   {
+            {
                 var errorContent = await response.Content.ReadAsStringAsync();
                 _logger.LogError("GET failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
-  throw new HttpRequestException($"Request failed: {response.StatusCode}");
-     }
-
- var content = await response.Content.ReadAsStringAsync();
-            if (string.IsNullOrEmpty(content))
-         {
-  _logger.LogWarning("Empty response from {Endpoint}", endpoint);
-        return default(T);
+                throw new HttpRequestException($"Request failed: {response.StatusCode}");
             }
 
-  var result = JsonSerializer.Deserialize<T>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-     _logger.LogInformation("GET successful: {Endpoint}", endpoint);
-        return result;
+            var contentType = response.Content.Headers.ContentType?.MediaType;
+            
+            // Check if response is MessagePack
+            if (contentType == MessagePackContentType || contentType == "application/msgpack")
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes == null || bytes.Length == 0)
+                {
+                    _logger.LogWarning("Empty MessagePack response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+                
+                var result = MessagePackSerializer.Deserialize<T>(bytes, MessagePackOptions);
+                _logger.LogInformation("GET successful (MessagePack): {Endpoint}", endpoint);
+                return result;
+            }
+            else
+            {
+                // Fallback to JSON
+                var content = await response.Content.ReadAsStringAsync();
+                if (string.IsNullOrEmpty(content))
+                {
+                    _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+
+                var result = JsonSerializer.Deserialize<T>(content, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                _logger.LogInformation("GET successful (JSON fallback): {Endpoint}", endpoint);
+                return result;
+            }
         }
         catch (HttpRequestException ex)
         {
-       _logger.LogError(ex, "HTTP error fetching {Endpoint}", endpoint);
+            _logger.LogError(ex, "HTTP error fetching {Endpoint}", endpoint);
+            throw;
+        }
+        catch (MessagePackSerializationException ex)
+        {
+            _logger.LogError(ex, "MessagePack deserialization error for {Endpoint}", endpoint);
             throw;
         }
         catch (JsonException ex)
         {
-          _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
-       throw;
+            _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
+            throw;
         }
-   catch (Exception ex)
-    {
-      _logger.LogError(ex, "Unexpected error fetching {Endpoint}", endpoint);
-     throw;
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error fetching {Endpoint}", endpoint);
+            throw;
         }
     }
 
     private async Task<T> PostAsync<T>(string endpoint, object data)
     {
-      try
+        try
         {
-            _logger.LogInformation("POST request: {Endpoint}", endpoint);
+            _logger.LogInformation("POST request (MessagePack): {Endpoint}", endpoint);
             
-            // Use default naming policy which preserves property names (PascalCase)
-            var options = new JsonSerializerOptions 
-            { 
-                PropertyNamingPolicy = null,  // Preserve original property names
-                WriteIndented = false 
-            };
-            var json = JsonSerializer.Serialize(data, options);
-            _logger.LogInformation("POST request body: {Json}", json);
+            // Serialize request body with MessagePack
+            var msgpackBytes = MessagePackSerializer.Serialize(data, MessagePackOptions);
+            var content = new ByteArrayContent(msgpackBytes);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(MessagePackContentType);
             
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
+            // Create request with Accept header for MessagePack
+            var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+            request.Content = content;
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue(MessagePackContentType));
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json", 0.9));
             
-      var response = await _httpClient.PostAsync(endpoint, content);
+            var response = await _httpClient.SendAsync(request);
             
             if (!response.IsSuccessStatusCode)
- {
-            var errorContent = await response.Content.ReadAsStringAsync();
-       _logger.LogError("POST failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
-         throw new HttpRequestException($"Request failed: {response.StatusCode}");
-  }
-
-      var responseContent = await response.Content.ReadAsStringAsync();
-          if (string.IsNullOrEmpty(responseContent))
             {
-        _logger.LogWarning("Empty response from {Endpoint}", endpoint);
-  return default(T);
-     }
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("POST failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+                throw new HttpRequestException($"Request failed: {response.StatusCode}");
+            }
 
-   var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-       _logger.LogInformation("POST successful: {Endpoint}", endpoint);
-  return result;
+            var responseContentType = response.Content.Headers.ContentType?.MediaType;
+            
+            // Check if response is MessagePack
+            if (responseContentType == MessagePackContentType || responseContentType == "application/msgpack")
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes == null || bytes.Length == 0)
+                {
+                    _logger.LogWarning("Empty MessagePack response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+                
+                var result = MessagePackSerializer.Deserialize<T>(bytes, MessagePackOptions);
+                _logger.LogInformation("POST successful (MessagePack): {Endpoint}", endpoint);
+                return result;
+            }
+            else
+            {
+                // Fallback to JSON
+                var responseContent = await response.Content.ReadAsStringAsync();
+                if (string.IsNullOrEmpty(responseContent))
+                {
+                    _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+
+                var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                _logger.LogInformation("POST successful (JSON fallback): {Endpoint}", endpoint);
+                return result;
+            }
         }
         catch (HttpRequestException ex)
         {
-        _logger.LogError(ex, "HTTP error posting to {Endpoint}", endpoint);
-    throw;
- }
-        catch (JsonException ex)
- {
-          _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
-       throw;
+            _logger.LogError(ex, "HTTP error posting to {Endpoint}", endpoint);
+            throw;
         }
-  catch (Exception ex)
- {
-   _logger.LogError(ex, "Unexpected error posting to {Endpoint}", endpoint);
-     throw;
+        catch (MessagePackSerializationException ex)
+        {
+            _logger.LogError(ex, "MessagePack serialization error for {Endpoint}", endpoint);
+            throw;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error posting to {Endpoint}", endpoint);
+            throw;
         }
     }
 
     private async Task<T> PutAsync<T>(string endpoint, object data)
     {
         try
-  {
-          _logger.LogInformation("PUT request: {Endpoint}", endpoint);
-    var json = JsonSerializer.Serialize(data);
-        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        {
+            _logger.LogInformation("PUT request (MessagePack): {Endpoint}", endpoint);
             
-            var response = await _httpClient.PutAsync(endpoint, content);
-   
+            // Serialize request body with MessagePack
+            var msgpackBytes = MessagePackSerializer.Serialize(data, MessagePackOptions);
+            var content = new ByteArrayContent(msgpackBytes);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(MessagePackContentType);
+            
+            // Create request with Accept header for MessagePack
+            var request = new HttpRequestMessage(HttpMethod.Put, endpoint);
+            request.Content = content;
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue(MessagePackContentType));
+            request.Headers.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json", 0.9));
+            
+            var response = await _httpClient.SendAsync(request);
+            
             if (!response.IsSuccessStatusCode)
-         {
-                var errorContent = await response.Content.ReadAsStringAsync();
-          _logger.LogError("PUT failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
-          throw new HttpRequestException($"Request failed: {response.StatusCode}");
-          }
-
-            var responseContent = await response.Content.ReadAsStringAsync();
-            if (string.IsNullOrEmpty(responseContent))
             {
-         _logger.LogWarning("Empty response from {Endpoint}", endpoint);
-              return default(T);
-        }
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("PUT failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+                throw new HttpRequestException($"Request failed: {response.StatusCode}");
+            }
 
-          var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-   _logger.LogInformation("PUT successful: {Endpoint}", endpoint);
-      return result;
+            var responseContentType = response.Content.Headers.ContentType?.MediaType;
+            
+            // Check if response is MessagePack
+            if (responseContentType == MessagePackContentType || responseContentType == "application/msgpack")
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                if (bytes == null || bytes.Length == 0)
+                {
+                    _logger.LogWarning("Empty MessagePack response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+                
+                var result = MessagePackSerializer.Deserialize<T>(bytes, MessagePackOptions);
+                _logger.LogInformation("PUT successful (MessagePack): {Endpoint}", endpoint);
+                return result;
+            }
+            else
+            {
+                // Fallback to JSON
+                var responseContent = await response.Content.ReadAsStringAsync();
+                if (string.IsNullOrEmpty(responseContent))
+                {
+                    _logger.LogWarning("Empty response from {Endpoint}", endpoint);
+                    return default(T);
+                }
+
+                var result = JsonSerializer.Deserialize<T>(responseContent, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                _logger.LogInformation("PUT successful (JSON fallback): {Endpoint}", endpoint);
+                return result;
+            }
         }
-     catch (HttpRequestException ex)
-    {
-     _logger.LogError(ex, "HTTP error putting to {Endpoint}", endpoint);
-    throw;
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "HTTP error putting to {Endpoint}", endpoint);
+            throw;
         }
-     catch (JsonException ex)
-     {
+        catch (MessagePackSerializationException ex)
+        {
+            _logger.LogError(ex, "MessagePack serialization error for {Endpoint}", endpoint);
+            throw;
+        }
+        catch (JsonException ex)
+        {
             _logger.LogError(ex, "JSON deserialization error for {Endpoint}", endpoint);
             throw;
-    }
-      catch (Exception ex)
-    {
+        }
+        catch (Exception ex)
+        {
             _logger.LogError(ex, "Unexpected error putting to {Endpoint}", endpoint);
-      throw;
-    }
+            throw;
+        }
     }
 
     private async Task DeleteAsync(string endpoint)
     {
         try
         {
-          _logger.LogInformation("DELETE request: {Endpoint}", endpoint);
+            _logger.LogInformation("DELETE request: {Endpoint}", endpoint);
             var response = await _httpClient.DeleteAsync(endpoint);
             
-      if (!response.IsSuccessStatusCode)
-        {
-      var errorContent = await response.Content.ReadAsStringAsync();
-       _logger.LogError("DELETE failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                _logger.LogError("DELETE failed for {Endpoint}: {StatusCode} - {Error}", endpoint, response.StatusCode, errorContent);
                 throw new HttpRequestException($"Request failed: {response.StatusCode}");
             }
 
@@ -330,8 +433,8 @@ public class ApiClient : IApiClient
         }
         catch (Exception ex)
         {
-   _logger.LogError(ex, "Unexpected error deleting {Endpoint}", endpoint);
-  throw;
+            _logger.LogError(ex, "Unexpected error deleting {Endpoint}", endpoint);
+            throw;
         }
     }
 

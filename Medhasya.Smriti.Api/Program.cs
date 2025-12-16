@@ -111,8 +111,13 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddControllers(options =>
 {
     // Add MessagePack input/output formatters for binary serialization support
-    options.InputFormatters.Add(new SafeMessagePackInputFormatter());
-    options.OutputFormatters.Add(new SafeMessagePackOutputFormatter());
+    // Insert MessagePack formatters at the beginning to give them higher priority
+    options.InputFormatters.Insert(0, new SafeMessagePackInputFormatter());
+    options.OutputFormatters.Insert(0, new SafeMessagePackOutputFormatter());
+    
+    // Configure content negotiation to prefer MessagePack
+    options.RespectBrowserAcceptHeader = true;
+    options.ReturnHttpNotAcceptable = false;
 })
 .AddJsonOptions(options =>
 {
