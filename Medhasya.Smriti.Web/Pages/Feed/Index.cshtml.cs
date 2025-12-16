@@ -3,12 +3,27 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Medhasya.Smriti.Web.Models.Dtos;
 using Medhasya.Smriti.Web.Services;
 using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Medhasya.Smriti.Web.Pages.Feed;
 
 /// <summary>
+/// Request model for Like/Comment operations
+/// </summary>
+public class PostActionRequest
+{
+    [JsonPropertyName("postId")]
+    public Guid PostId { get; set; }
+
+    [JsonPropertyName("commentContent")]
+    public string CommentContent { get; set; }
+}
+
+/// <summary>
 /// Feed page model for displaying user feed with posts, likes, and comments
 /// </summary>
+[IgnoreAntiforgeryToken]  // Disable CSRF for AJAX handlers
 public class IndexModel : PageModel
 {
     private readonly IFeedService _feedService;
@@ -38,6 +53,11 @@ public class IndexModel : PageModel
             _logger.LogInformation("Loading feed for page {Page}", page);
             CurrentPage = page;
 
+            // Prevent caching of dynamic feed content
+            Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate, private";
+            Response.Headers["Pragma"] = "no-cache";
+            Response.Headers["Expires"] = "0";
+
             // Get current user ID from authentication claims
             var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
             
@@ -56,20 +76,10 @@ public class IndexModel : PageModel
 
             _logger.LogInformation("Successfully loaded {Count} posts", feed.Count());
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Error loading feed");
             ErrorMessage = "Failed to load feed. Please try again.";
-        }
-        catch (ArgumentException ex)
-        {
-            _logger.LogError(ex, "Invalid argument loading feed");
-            ErrorMessage = ex.Message;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Unexpected error loading feed");
-            ErrorMessage = "An unexpected error occurred while loading the feed.";
         }
     }
 
@@ -100,7 +110,7 @@ public class IndexModel : PageModel
     /// <summary>
     /// POST handler - Create a new post with optional image
     /// </summary>
-    public async Task OnPostCreateAsync(string content, IFormFile? image)
+    public async Task<IActionResult> OnPostCreateAsync(string content, IFormFile? image)
     {
         try
         {
@@ -111,8 +121,7 @@ public class IndexModel : PageModel
             {
                 _logger.LogWarning("Unable to get current user ID from claims for post creation");
                 ErrorMessage = "User not authenticated. Please log in.";
-                await OnGetAsync();
-                return;
+                return RedirectToPage();
             }
 
             CurrentUserId = userId;
@@ -121,8 +130,7 @@ public class IndexModel : PageModel
             if (string.IsNullOrWhiteSpace(content) && image == null)
             {
                 ErrorMessage = "Post content or image is required.";
-                await OnGetAsync();
-                return;
+                return RedirectToPage();
             }
 
             _logger.LogInformation("Creating post for user {UserId}", userId);
@@ -138,15 +146,13 @@ public class IndexModel : PageModel
                 if (!allowedExtensions.Contains(extension))
                 {
                     ErrorMessage = "Invalid image format. Allowed: JPG, PNG, GIF, WebP";
-                    await OnGetAsync();
-                    return;
+                    return RedirectToPage();
                 }
                 
                 if (image.Length > 5 * 1024 * 1024) // 5MB limit
                 {
                     ErrorMessage = "Image size must be less than 5MB";
-                    await OnGetAsync();
-                    return;
+                    return RedirectToPage();
                 }
                 
                 _logger.LogInformation("Creating post with image: {FileName}", image.FileName);
@@ -160,155 +166,202 @@ public class IndexModel : PageModel
 
             _logger.LogInformation("Post created successfully: {PostId}", newPost.Id);
 
-            // Reload feed after creating post
-            await OnGetAsync();
-        }
-        catch (ArgumentException ex)
-        {
-            _logger.LogError(ex, "Validation error creating post");
-            ErrorMessage = ex.Message;
-            await OnGetAsync();
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "Error creating post");
-            ErrorMessage = "Failed to create post. Please try again.";
-            await OnGetAsync();
+            // Redirect with no-cache query parameter to force fresh page load
+            return RedirectToPage(new { nocache = DateTime.UtcNow.Ticks });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error creating post");
-            ErrorMessage = "An unexpected error occurred while creating the post.";
-            await OnGetAsync();
+            _logger.LogError(ex, "Error creating post");
+            ErrorMessage = ex.Message;
+            return RedirectToPage();
         }
+    }
+
+    private Guid GetCurrentUserId()
+    {
+        var userIdClaim = User.FindFirst("sub") ?? User.FindFirst(ClaimTypes.NameIdentifier);
+        if (userIdClaim != null && Guid.TryParse(userIdClaim.Value, out var userId))
+        {
+            return userId;
+        }
+        return Guid.Empty;
+    }
+
+    private async Task<PostActionRequest> ReadJsonBodyAsync()
+    {
+        Request.EnableBuffering();
+        Request.Body.Position = 0;
+        using var reader = new StreamReader(Request.Body);
+        var body = await reader.ReadToEndAsync();
+        
+        _logger.LogInformation("Request body: {Body}", body);
+        
+        if (string.IsNullOrWhiteSpace(body))
+            throw new InvalidOperationException("Request body is empty");
+        
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        return JsonSerializer.Deserialize<PostActionRequest>(body, options) 
+            ?? throw new InvalidOperationException("Failed to deserialize request");
     }
 
     /// <summary>
     /// POST handler - Like a post (via AJAX)
     /// </summary>
-    public async Task<IActionResult> OnPostLikeAsync(Guid postId)
+    public async Task<IActionResult> OnPostLikeAsync()
     {
         try
         {
-            _logger.LogInformation("Liking post: {PostId}", postId);
-      await _feedService.LikePostAsync(postId);
-       
-            // Return like count
-            var likeCount = await _feedService.GetPostLikeCountAsync(postId);
+            var request = await ReadJsonBodyAsync();
+
+            if (request.PostId == Guid.Empty)
+                return BadRequest(new { success = false, message = "Invalid post ID" });
+
+            var userId = GetCurrentUserId();
+            if (userId == Guid.Empty)
+                return StatusCode(401, new { success = false, message = "User not authenticated" });
+
+            _logger.LogInformation("Liking post: {PostId} by user {UserId}", request.PostId, userId);
+            
+            await _feedService.LikePostAsync(request.PostId, userId);
+            var likeCount = await _feedService.GetPostLikeCountAsync(request.PostId);
+            
             return new JsonResult(new { success = true, likeCount });
         }
         catch (Exception ex)
         {
-      _logger.LogError(ex, "Error liking post {PostId}", postId);
-     return new JsonResult(new { success = false, message = "Failed to like post" });
-   }
+            _logger.LogError(ex, "Error liking post");
+            return StatusCode(500, new { success = false, message = ex.Message });
+        }
     }
 
     /// <summary>
     /// POST handler - Unlike a post
     /// </summary>
-    public async Task<IActionResult> OnPostUnlikeAsync(Guid postId)
+    public async Task<IActionResult> OnPostUnlikeAsync()
     {
         try
-  {
-   _logger.LogInformation("Unliking post: {PostId}", postId);
-         await _feedService.UnlikePostAsync(postId);
-  
-          var likeCount = await _feedService.GetPostLikeCountAsync(postId);
+        {
+            var request = await ReadJsonBodyAsync();
+
+            if (request.PostId == Guid.Empty)
+                return BadRequest(new { success = false, message = "Invalid post ID" });
+
+            var userId = GetCurrentUserId();
+            if (userId == Guid.Empty)
+                return StatusCode(401, new { success = false, message = "User not authenticated" });
+
+            _logger.LogInformation("Unliking post: {PostId} by user {UserId}", request.PostId, userId);
+            
+            await _feedService.UnlikePostAsync(request.PostId, userId);
+            var likeCount = await _feedService.GetPostLikeCountAsync(request.PostId);
+            
             return new JsonResult(new { success = true, likeCount });
-    }
+        }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error unliking post {PostId}", postId);
-            return new JsonResult(new { success = false, message = "Failed to unlike post" });
+            _logger.LogError(ex, "Error unliking post");
+            return StatusCode(500, new { success = false, message = ex.Message });
         }
     }
 
     /// <summary>
-  /// POST handler - Add comment to post
+    /// POST handler - Add comment to post
     /// </summary>
-    public async Task<IActionResult> OnPostCommentAsync(Guid postId, string content)
+    public async Task<IActionResult> OnPostCommentAsync()
     {
-     try
-     {
-if (string.IsNullOrWhiteSpace(content))
-     {
-      return new JsonResult(new { success = false, message = "Comment cannot be empty" });
-    }
+        try
+        {
+            var request = await ReadJsonBodyAsync();
 
-       _logger.LogInformation("Adding comment to post: {PostId}", postId);
-         var comment = await _feedService.CreateCommentAsync(postId, content);
+            if (string.IsNullOrWhiteSpace(request.CommentContent))
+                return BadRequest(new { success = false, message = "Comment cannot be empty" });
+
+            if (request.PostId == Guid.Empty)
+                return BadRequest(new { success = false, message = "Invalid post ID" });
+
+            var userId = GetCurrentUserId();
+            if (userId == Guid.Empty)
+                return StatusCode(401, new { success = false, message = "User not authenticated" });
+
+            _logger.LogInformation("Adding comment to post: {PostId} by user {UserId}", request.PostId, userId);
+            var comment = await _feedService.CreateCommentAsync(request.PostId, request.CommentContent, userId);
 
             _logger.LogInformation("Comment created: {CommentId}", comment.Id);
-    return new JsonResult(new { 
+            return new JsonResult(new { 
                 success = true, 
-         comment = new {
-       id = comment.Id,
-     author = comment.User.FullName,
-   content = comment.Content,
-        createdAt = comment.CreatedAt
-            }
-         });
-      }
-     catch (ArgumentException ex)
-        {
-    _logger.LogWarning(ex, "Invalid comment data");
-    return new JsonResult(new { success = false, message = ex.Message });
+                comment = new {
+                    id = comment.Id,
+                    author = comment.User?.FullName ?? "Unknown",
+                    content = comment.Content,
+                    createdAt = comment.CreatedAt
+                }
+            });
         }
         catch (Exception ex)
-   {
-        _logger.LogError(ex, "Error adding comment to post {PostId}", postId);
-            return new JsonResult(new { success = false, message = "Failed to add comment" });
+        {
+            _logger.LogError(ex, "Error adding comment");
+            return StatusCode(500, new { success = false, message = ex.Message });
         }
     }
 
     /// <summary>
- /// POST handler - Delete a post
+    /// POST handler - Delete a post
     /// </summary>
-  public async Task<IActionResult> OnPostDeleteAsync(Guid postId)
+    public async Task<IActionResult> OnPostDeleteAsync()
     {
         try
         {
-     _logger.LogInformation("Deleting post: {PostId}", postId);
-            await _feedService.DeletePostAsync(postId);
-   
-            _logger.LogInformation("Post deleted: {PostId}", postId);
+            var request = await ReadJsonBodyAsync();
+
+            if (request.PostId == Guid.Empty)
+                return BadRequest(new { success = false, message = "Invalid post ID" });
+
+            var userId = GetCurrentUserId();
+            if (userId == Guid.Empty)
+                return StatusCode(401, new { success = false, message = "User not authenticated" });
+
+            _logger.LogInformation("Deleting post: {PostId} by user {UserId}", request.PostId, userId);
+            await _feedService.DeletePostAsync(request.PostId);
+            
+            _logger.LogInformation("Post deleted: {PostId}", request.PostId);
             return new JsonResult(new { success = true });
         }
-  catch (Exception ex)
+        catch (Exception ex)
         {
-     _logger.LogError(ex, "Error deleting post {PostId}", postId);
-     return new JsonResult(new { success = false, message = "Failed to delete post" });
-    }
+            _logger.LogError(ex, "Error deleting post");
+            return StatusCode(500, new { success = false, message = ex.Message });
+        }
     }
 
     /// <summary>
     /// POST handler - Update a post
     /// </summary>
-    public async Task<IActionResult> OnPostUpdateAsync(Guid postId, string content)
+    public async Task<IActionResult> OnPostUpdateAsync()
     {
-    try
- {
-            if (string.IsNullOrWhiteSpace(content))
-{
-                return new JsonResult(new { success = false, message = "Post content cannot be empty" });
-         }
-
-     _logger.LogInformation("Updating post: {PostId}", postId);
-         var post = await _feedService.UpdatePostAsync(postId, content);
-      
-            _logger.LogInformation("Post updated: {PostId}", postId);
-       return new JsonResult(new { success = true, post });
-        }
-        catch (ArgumentException ex)
+        try
         {
-         _logger.LogWarning(ex, "Invalid post data");
-         return new JsonResult(new { success = false, message = ex.Message });
-      }
+            var request = await ReadJsonBodyAsync();
+
+            if (string.IsNullOrWhiteSpace(request.CommentContent))
+                return BadRequest(new { success = false, message = "Post content cannot be empty" });
+
+            if (request.PostId == Guid.Empty)
+                return BadRequest(new { success = false, message = "Invalid post ID" });
+
+            var userId = GetCurrentUserId();
+            if (userId == Guid.Empty)
+                return StatusCode(401, new { success = false, message = "User not authenticated" });
+
+            _logger.LogInformation("Updating post: {PostId} by user {UserId}", request.PostId, userId);
+            var post = await _feedService.UpdatePostAsync(request.PostId, request.CommentContent);
+            
+            _logger.LogInformation("Post updated: {PostId}", request.PostId);
+            return new JsonResult(new { success = true, post });
+        }
         catch (Exception ex)
-      {
-            _logger.LogError(ex, "Error updating post {PostId}", postId);
-       return new JsonResult(new { success = false, message = "Failed to update post" });
+        {
+            _logger.LogError(ex, "Error updating post");
+            return StatusCode(500, new { success = false, message = ex.Message });
         }
     }
 }

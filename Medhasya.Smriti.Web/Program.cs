@@ -135,6 +135,19 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(client =>
 builder.Services.AddHttpClient();
 builder.Services.AddHttpContextAccessor();
 
+// Configure Azure Blob Storage
+var blobConnectionString = builder.Configuration["AzureBlob:ConnectionString"];
+if (!string.IsNullOrEmpty(blobConnectionString) && !blobConnectionString.StartsWith("${"))
+{
+    builder.Services.AddSingleton(x => new Azure.Storage.Blobs.BlobServiceClient(blobConnectionString));
+    builder.Services.AddScoped<IBlobStorageService, BlobStorageService>();
+}
+else
+{
+    // Use a mock/local storage service for development
+    builder.Services.AddScoped<IBlobStorageService, LocalBlobStorageService>();
+}
+
 // Register Services
 builder.Services.AddScoped<IFeedService, FeedService>();
 builder.Services.AddScoped<IAssetBundlingService, AssetBundlingService>();

@@ -31,6 +31,11 @@ public interface IApiClient
     Task<PostDto> CreatePostWithImageAsync(string content, Guid userId, Stream imageStream, string fileName);
 
     /// <summary>
+    /// Create a new post with media URL (image already uploaded to blob storage)
+    /// </summary>
+    Task<PostDto> CreatePostWithMediaUrlAsync(string content, Guid userId, string mediaUrl);
+
+    /// <summary>
     /// Update an existing post
     /// </summary>
     Task<PostDto> UpdatePostAsync(Guid postId, string content);
@@ -47,12 +52,12 @@ public interface IApiClient
     /// <summary>
     /// Like a post
     /// </summary>
-    Task<Guid> LikePostAsync(Guid postId);
+    Task<Guid> LikePostAsync(Guid postId, Guid userId);
 
     /// <summary>
     /// Unlike a post
     /// </summary>
-    Task UnlikePostAsync(Guid postId);
+    Task UnlikePostAsync(Guid postId, Guid userId);
 
     /// <summary>
     /// Get like count for a post
@@ -62,7 +67,7 @@ public interface IApiClient
     /// <summary>
     /// Check if current user has liked a post
     /// </summary>
-    Task<bool> IsPostLikedByUserAsync(Guid postId);
+    Task<bool> IsPostLikedByUserAsync(Guid postId, Guid userId);
 
     #endregion
 
@@ -76,12 +81,12 @@ public interface IApiClient
     /// <summary>
     /// Get a specific comment
     /// </summary>
- Task<CommentDto> GetCommentAsync(Guid commentId);
+    Task<CommentDto> GetCommentAsync(Guid commentId);
 
     /// <summary>
     /// Create a new comment
     /// </summary>
-    Task<CommentDto> CreateCommentAsync(Guid postId, string content);
+    Task<CommentDto> CreateCommentAsync(Guid postId, string content, Guid userId);
 
     /// <summary>
     /// Update a comment
@@ -89,7 +94,7 @@ public interface IApiClient
     Task<CommentDto> UpdateCommentAsync(Guid commentId, string content);
 
     /// <summary>
-/// Delete a comment
+    /// Delete a comment
     /// </summary>
     Task DeleteCommentAsync(Guid commentId);
 
@@ -104,16 +109,16 @@ public interface IApiClient
 
     /// <summary>
     /// Get current user's profile
-/// </summary>
+    /// </summary>
     Task<UserDto> GetCurrentUserAsync();
 
-  /// <summary>
+    /// <summary>
     /// Update user profile
     /// </summary>
     Task<UserDto> UpdateUserAsync(UserDto userDto);
 
     /// <summary>
- /// Search users by name or email
+    /// Search users by name or email
     /// </summary>
     Task<IEnumerable<UserDto>> SearchUsersAsync(string query, int pageNumber = 1, int pageSize = 20);
 
@@ -159,7 +164,7 @@ public interface IApiClient
     /// <summary>
     /// Get recommended connections
     /// </summary>
- Task<IEnumerable<UserDto>> GetRecommendedConnectionsAsync();
+    Task<IEnumerable<UserDto>> GetRecommendedConnectionsAsync();
 
     #endregion
 
@@ -177,7 +182,7 @@ public interface IApiClient
 
     /// <summary>
     /// Get user's followers
- /// </summary>
+    /// </summary>
     Task<IEnumerable<UserDto>> GetFollowersAsync(Guid userId);
 
     /// <summary>
@@ -229,13 +234,13 @@ public interface IApiClient
     #region Search
 
     /// <summary>
-  /// Advanced search across posts and users
+    /// Advanced search across posts and users
     /// </summary>
     Task<SearchResultsDto> SearchAsync(
-   string query,
-    string[] filters = null,
+        string query,
+        string[] filters = null,
         int pageNumber = 1,
-    int pageSize = 20);
+        int pageSize = 20);
 
     /// <summary>
     /// Get trending topics
@@ -244,7 +249,7 @@ public interface IApiClient
 
     /// <summary>
     /// Get trending hashtags
-/// </summary>
+    /// </summary>
     Task<IEnumerable<string>> GetTrendingHashtagsAsync();
 
     #endregion

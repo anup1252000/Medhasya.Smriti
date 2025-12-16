@@ -329,6 +329,36 @@ public class ApiClient : IApiClient
         }
     }
 
+    public async Task<PostDto> CreatePostWithMediaUrlAsync(string content, Guid userId, string mediaUrl)
+    {
+        if (userId == Guid.Empty)
+        {
+            throw new ArgumentException("UserId is required to create a post", nameof(userId));
+        }
+
+        try
+        {
+            _logger.LogInformation("Creating post with media URL for user {UserId}", userId);
+            
+            var endpoint = $"/api/posts?userId={userId}";
+            var data = new { content, mediaUrl };
+            
+            var postId = await PostAsync<Guid>(endpoint, data);
+            
+            if (postId == Guid.Empty)
+            {
+                return new PostDto();
+            }
+            
+            return await GetPostAsync(postId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating post with media URL");
+            throw;
+        }
+    }
+
     /// <summary>
     /// Process content to convert URLs to clickable links and handle image placeholders
     /// </summary>
@@ -336,18 +366,23 @@ public class ApiClient : IApiClient
     {
         if (string.IsNullOrWhiteSpace(content))
             return content;
-        
-        // Convert URLs to clickable links
-        var urlPattern = @"(https?://[^\s<]+)";
-        content = System.Text.RegularExpressions.Regex.Replace(content, urlPattern, 
-            "<a href=\"$1\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"post-link\">$1</a>");
-        
-        // Remove image placeholders (they should be handled separately via ImageUrl)
-        content = System.Text.RegularExpressions.Regex.Replace(content, @"??\s*\[Image:[^\]]+\]", "");
-        
+
+        // Remove image placeholders first (they should be handled separately via ImageUrl)
+        // Match both ?? and other image placeholder patterns
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"\?\?\s*\[Image:[^\]]+\]", "");
+        content = System.Text.RegularExpressions.Regex.Replace(content, @"\[Image:[^\]]+\]", "");
+
+        // HTML encode to prevent XSS, but preserve our safe HTML
+        content = System.Net.WebUtility.HtmlEncode(content);
+
+        // Convert URLs to clickable links - AFTER encoding so we can safely insert HTML
+        var urlPattern = @"https?://[^\s&lt;&gt;\)]+";
+        content = System.Text.RegularExpressions.Regex.Replace(content, urlPattern,
+            m => $"<a href=\"{System.Net.WebUtility.HtmlEncode(m.Value)}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"post-link\">{System.Net.WebUtility.HtmlEncode(m.Value)}</a>");
+
         // Convert newlines to <br> for HTML display
         content = content.Replace("\n", "<br/>");
-        
+
         return content.Trim();
     }
 
@@ -384,28 +419,32 @@ public class ApiClient : IApiClient
 
     #region Likes
 
-    public async Task<Guid> LikePostAsync(Guid postId)
+    public async Task<Guid> LikePostAsync(Guid postId, Guid userId)
     {
-        var endpoint = $"/api/posts/{postId}/like";
+        var endpoint = $"/api/posts/{postId}/like?userId={userId}";
+        _logger.LogInformation("Liking post at endpoint: {Endpoint}", endpoint);
         await PostAsync<object>(endpoint, new { });
         return postId;
     }
 
-    public async Task UnlikePostAsync(Guid postId)
+    public async Task UnlikePostAsync(Guid postId, Guid userId)
     {
-        var endpoint = $"/api/posts/{postId}/unlike";
+        var endpoint = $"/api/posts/{postId}/like?userId={userId}";
+        _logger.LogInformation("Unliking post at endpoint: {Endpoint}", endpoint);
         await DeleteAsync(endpoint);
     }
 
     public async Task<int> GetPostLikeCountAsync(Guid postId)
     {
-        var endpoint = $"/api/posts/{postId}/like-count";
+        var endpoint = $"/api/posts/{postId}/likes/count";
+        _logger.LogInformation("Getting like count at endpoint: {Endpoint}", endpoint);
         return await GetAsync<int>(endpoint);
     }
 
-    public async Task<bool> IsPostLikedByUserAsync(Guid postId)
+    public async Task<bool> IsPostLikedByUserAsync(Guid postId, Guid userId)
     {
-        var endpoint = $"/api/posts/{postId}/is-liked";
+        var endpoint = $"/api/posts/{postId}/likes/is-liked?userId={userId}";
+        _logger.LogInformation("Checking if liked at endpoint: {Endpoint}", endpoint);
         return await GetAsync<bool>(endpoint);
     }
 
@@ -426,11 +465,20 @@ public class ApiClient : IApiClient
         return await GetAsync<CommentDto>(endpoint);
     }
 
-    public async Task<CommentDto> CreateCommentAsync(Guid postId, string content)
+    public async Task<CommentDto> CreateCommentAsync(Guid postId, string content, Guid userId)
     {
-        var endpoint = "/api/comments";
-        var data = new { postId, content };
-        return await PostAsync<CommentDto>(endpoint, data);
+        // API endpoint: POST /api/comments/post/{postId}?userId={userId}
+        var endpoint = $"/api/comments/post/{postId}?userId={userId}";
+        var data = new { content };
+        
+        _logger.LogInformation("Creating comment at endpoint: {Endpoint}", endpoint);
+        
+        // The API returns a Guid (the comment ID), then we need to fetch the full comment
+        var commentId = await PostAsync<Guid>(endpoint, data);
+        
+        // Fetch the created comment to return full details
+        var comment = await GetCommentAsync(commentId);
+        return comment;
     }
 
     public async Task<CommentDto> UpdateCommentAsync(Guid commentId, string content)
