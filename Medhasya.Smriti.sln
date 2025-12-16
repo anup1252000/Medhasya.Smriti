@@ -19,6 +19,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Medhasya.Smriti.Api.UnitTes
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Medhasya.Smriti.Api.IntegrationTest", "Medhasya.Smriti.Api.IntegrationTest\Medhasya.Smriti.Api.IntegrationTest.csproj", "{AB9BE968-D3B5-4A3D-9A8E-C1C55C43282A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Medhasya.Smriti.Web", "Medhasya.Smriti.Web\Medhasya.Smriti.Web.csproj", "{FD81AC03-1A66-6CDC-BD7D-41F2A492FF20}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Medhasya.Smriti.Web.UnitTest", "Medhasya.Smriti.Web.UnitTest\Medhasya.Smriti.Web.UnitTest.csproj", "{3F8E9D2B-750D-4228-B529-68E4484C1E15}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Medhasya.Smriti.Web.Automation", "Medhasya.Smriti.Web.Automation\Medhasya.Smriti.Web.Automation.csproj", "{BC2886C3-6907-4EAC-9CFD-E2927A337A89}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -57,6 +63,18 @@ Global
 		{AB9BE968-D3B5-4A3D-9A8E-C1C55C43282A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AB9BE968-D3B5-4A3D-9A8E-C1C55C43282A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AB9BE968-D3B5-4A3D-9A8E-C1C55C43282A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FD81AC03-1A66-6CDC-BD7D-41F2A492FF20}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FD81AC03-1A66-6CDC-BD7D-41F2A492FF20}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FD81AC03-1A66-6CDC-BD7D-41F2A492FF20}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FD81AC03-1A66-6CDC-BD7D-41F2A492FF20}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3F8E9D2B-750D-4228-B529-68E4484C1E15}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3F8E9D2B-750D-4228-B529-68E4484C1E15}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3F8E9D2B-750D-4228-B529-68E4484C1E15}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3F8E9D2B-750D-4228-B529-68E4484C1E15}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BC2886C3-6907-4EAC-9CFD-E2927A337A89}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC2886C3-6907-4EAC-9CFD-E2927A337A89}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC2886C3-6907-4EAC-9CFD-E2927A337A89}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BC2886C3-6907-4EAC-9CFD-E2927A337A89}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

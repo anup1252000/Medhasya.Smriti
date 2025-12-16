@@ -1,0 +1,269 @@
+## Authentication Diagnostics & Testing Guide
+
+### ? Build Status: Successful
+
+I've added comprehensive diagnostics tools to help you verify login and signup functionality.
+
+---
+
+## ?? How to Test Authentication
+
+### **Option 1: Use the Diagnostics Page (RECOMMENDED)**
+
+1. **Start both applications:**
+   ```bash
+   # Terminal 1 - API
+   cd Medhasya.Smriti.Api
+   dotnet run
+   
+   # Terminal 2 - Web
+   cd Medhasya.Smriti.Web
+   dotnet run
+   ```
+
+2. **Navigate to Diagnostics:**
+   - Go to: `https://localhost:7188/Account/Diagnose`
+
+3. **What You'll See:**
+   - ? Current session status (authenticated or not)
+   - ? Session data stored (token, user ID, email)
+   - ? API configuration and reachability
+   - ? Test endpoint button to verify login API
+
+4. **Run a Test:**
+   - Click "Test Login Endpoint"
+   - Use email: `test@example.com`
+   - View the response and any errors
+
+---
+
+### **Option 2: Manual Login Test**
+
+1. Go to: `https://localhost:7188/Account/Login`
+
+2. **Test Credentials:**
+   - Email: `test@example.com`
+   - Password: `anything` (any password works)
+
+3. **Expected Behavior:**
+   - If successful: Redirects to `/Feed/Index`
+   - Session data is stored in browser
+   - You'll see "Authenticated" in diagnostics page
+
+4. **If it Fails:**
+   - Check error message on login page
+   - Go to `/Account/Diagnose` to see detailed errors
+   - Check API is running on `https://localhost:5001`
+
+---
+
+### **Option 3: Manual Register Test**
+
+1. Go to: `https://localhost:7188/Account/Register`
+
+2. **Test Data:**
+   ```
+   First Name: John
+   Last Name: Doe
+   Email: john@example.com
+   Password: anypassword123
+   ```
+
+3. **Expected Behavior:**
+   - User is created in database
+   - Redirects to `/Feed/Index`
+   - Session is populated with auth token
+
+---
+
+## ?? Understanding the Diagnostics Page
+
+### **Session Status Section:**
+- Shows if you're currently authenticated
+- Displays token (if present)
+- Shows user ID and email from session
+
+### **API Configuration Section:**
+- Displays the API base URL
+- Tests if API is reachable
+- Shows endpoint URLs
+
+### **Test Endpoint Section:**
+- Enter any email address
+- Click "Test Login Endpoint"
+- See the full API response
+- Check for errors if login fails
+
+### **Clear Session Section:**
+- Clears all session data
+- Useful for testing multiple logins
+- Resets all auth state
+
+---
+
+## ?? Troubleshooting Login Issues
+
+### **Issue: "Invalid credentials or registration required"**
+- **Cause:** API authentication failed
+- **Fix:** 
+  1. Check API is running on `https://localhost:5001`
+  2. Go to `/Account/Diagnose`
+  3. Test the login endpoint directly
+  4. Check API logs for errors
+
+### **Issue: "An error occurred. Please try again."**
+- **Cause:** Exception thrown during login
+- **Fix:**
+  1. Check browser console (F12 ? Console tab)
+  2. Use `/Account/Diagnose` to see error details
+  3. Check network tab to see API response
+
+### **Issue: Login succeeds but doesn't redirect**
+- **Cause:** Feed page might have issues
+- **Fix:**
+  1. Check if Feed page exists at `/Feed/Index`
+  2. Try manual redirect to `/Account/Diagnose`
+  3. Check browser console for errors
+
+### **Issue: Session data not saving**
+- **Cause:** Session might be cleared or expired
+- **Fix:**
+  1. Go to `/Account/Diagnose`
+  2. Check "Auth Token in Session" status
+  3. Try clearing session and logging in again
+
+---
+
+## ?? What Happens During Login
+
+### **Login Flow:**
+
+1. **User submits form** (email + password)
+   ?
+2. **Web calls API** ? `POST /api/auth/login`
+   ?
+3. **API checks** if user exists by email
+   ?
+4. **If new user:** Creates user automatically
+   ?
+5. **API generates JWT token** (24-hour expiration)
+   ?
+6. **API returns:** token, userId, email
+   ?
+7. **Web stores in session:** HttpContext.Session
+   ?
+8. **Web redirects** to `/Feed/Index`
+
+### **What Gets Stored:**
+- `auth_token` - JWT token for API calls
+- `user_id` - User's unique ID
+- `user_email` - User's email address
+
+---
+
+## ?? Security Notes
+
+### **Current Implementation:**
+- ? JWT tokens are generated (24-hour expiry)
+- ? Tokens are stored in server-side session
+- ? Passwords are not validated (test mode)
+- ?? No password hashing yet (add for production)
+- ?? No two-factor authentication (add for production)
+
+### **For Production:**
+1. Hash passwords with bcrypt
+2. Validate password strength
+3. Add email verification
+4. Implement rate limiting
+5. Add CORS configuration
+6. Enable HTTPS enforcement
+
+---
+
+## ?? Quick Navigation
+
+| Page | URL | Purpose |
+|------|-----|---------|
+| Login | `/Account/Login` | Sign in to account |
+| Register | `/Account/Register` | Create new account |
+| Diagnostics | `/Account/Diagnose` | Test & troubleshoot |
+| Feed | `/Feed` | Main application |
+| Logout | POST to `/Account/Logout` | Sign out |
+
+---
+
+## ? Verification Checklist
+
+- [ ] Both API and Web are running
+- [ ] Can access `/Account/Login` page
+- [ ] Can access `/Account/Register` page
+- [ ] Can access `/Account/Diagnose` page
+- [ ] Diagnostics shows "API Reachable: YES"
+- [ ] Test login endpoint returns success
+- [ ] Session data appears after successful login
+- [ ] Can redirect to Feed page
+- [ ] Can logout and clear session
+
+---
+
+## ?? Next Steps
+
+After verifying authentication:
+
+1. **Test the Full Feed:**
+   - Try creating a post
+   - Try liking/commenting
+   - Check real-time updates
+
+2. **Test Connections:**
+   - Try sending connection requests
+   - Try accepting/declining
+   - Check recommendations
+
+3. **Test Search:**
+   - Search for users
+   - Search for posts
+   - Check filters
+
+4. **Test Notifications:**
+   - Get notifications
+   - Mark as read
+   - Delete notifications
+
+---
+
+## ?? Common Issues & Solutions
+
+### **API Connection Issues**
+```
+Error: "API not reachable"
+Solution:
+1. Check API is running: dotnet run
+2. Verify port: https://localhost:5001
+3. Check firewall settings
+4. Verify appsettings.json has correct URL
+```
+
+### **Session Not Persisting**
+```
+Error: Session data lost on page refresh
+Solution:
+1. Session requires cookies enabled
+2. Check browser settings allow cookies
+3. Clear browser cache and try again
+4. Check session timeout in Program.cs
+```
+
+### **Token Errors**
+```
+Error: "Invalid token" or token missing
+Solution:
+1. Check session storage in browser
+2. Verify token is being set correctly
+3. Check token hasn't expired
+4. Use /Account/Diagnose to inspect token
+```
+
+---
+
+Start with the Diagnostics page at `/Account/Diagnose` to verify everything is working!

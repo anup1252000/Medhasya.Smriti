@@ -1,0 +1,909 @@
+﻿@page "/Feed"
+@model IndexModel
+@{
+    ViewData["Title"] = "Feed - Medhasya";
+}
+
+<link rel="stylesheet" href="~/css/feed-page.css" />
+
+<!-- Display error message if present -->
+@if (!string.IsNullOrEmpty(Model.ErrorMessage))
+{
+    <div class="alert alert-warning alert-dismissible fade show m-3" role="alert">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        @Model.ErrorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Compose Box -->
+<div class="compose-box fade-in">
+    <div class="d-flex gap-3">
+        <div class="post-avatar">@(Model.CurrentUserId != Guid.Empty ? Model.CurrentUserId.ToString().First() : "A")</div>
+        <div class="flex-grow-1">
+            <form id="composeForm" method="post" asp-page-handler="Create" enctype="multipart/form-data">
+                <textarea class="compose-input" id="postContent" name="content" placeholder="What's on your mind?"></textarea>
+                
+                <!-- Hidden file input INSIDE the form -->
+                <input type="file" id="imageInput" name="image" style="display: none;" accept="image/*" />
+                
+                <!-- Image preview container -->
+                <div id="imagePreviewContainer" style="display: none; margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 8px;">
+                    <div class="d-flex align-items-center gap-2">
+                        <img id="imagePreviewImg" src="" alt="Preview" style="max-height: 100px; max-width: 150px; object-fit: cover; border-radius: 8px;" />
+                        <div class="flex-grow-1">
+                            <small id="imageFileName" class="text-muted"></small>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeImagePreview()">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="compose-actions">
+                    <div class="compose-toolbar">
+                        <button type="button" class="toolbar-btn" id="btnImage" title="Add Image">
+                            <i class="bi bi-image"></i>
+                        </button>
+                        <button type="button" class="toolbar-btn" id="btnLink" title="Add Link">
+                            <i class="bi bi-link-45deg"></i>
+                        </button>
+                        <button type="button" class="toolbar-btn" id="btnEmoji" title="Add Emoji">
+                            <i class="bi bi-emoji-smile"></i>
+                        </button>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-send-fill"></i> Post
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Link Modal (No Popup) -->
+<div style="display: none; position: fixed; bottom: 20px; right: 20px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 999; border: 1px solid #e8ecff; min-width: 300px;" id="linkModal">
+    <div style="margin-bottom: 12px;">
+        <label style="display: block; font-weight: 600; margin-bottom: 8px; color: #2d3748;">Enter URL:</label>
+        <input type="text" id="linkInput" placeholder="https://example.com" style="width: 100%; padding: 8px 12px; border: 2px solid #e8ecff; border-radius: 6px; font-size: 14px;">
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <button onclick="insertLink()" style="flex: 1; padding: 8px 12px; background: #7c3aed; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500;">Add</button>
+        <button onclick="closeLinkModal()" style="flex: 1; padding: 8px 12px; background: #f3f4f6; color: #2d3748; border: 1px solid #e8ecff; border-radius: 6px; cursor: pointer; font-weight: 500;">Cancel</button>
+    </div>
+</div>
+
+<!-- Posts Feed -->
+<div id="feedContainer">
+    @if (Model.Posts != null && Model.Posts.Any())
+    {
+        @foreach (var post in Model.Posts)
+        {
+            <div class="post-card fade-in" data-post-id="@post.Id">
+                <!-- Post Header -->
+                <div class="post-header">
+                    <div class="post-avatar">@(post.User != null ? post.User.FirstName[0] : "?")</div>
+                    <div class="flex-grow-1">
+                        @if (post.User != null)
+                        {
+                            <h6 class="mb-0 fw-bold">
+                                <a href="/Profile?id=@post.UserId" class="text-decoration-none text-dark">
+                                    @post.User.FullName
+                                </a>
+                            </h6>
+                        }
+                        else
+                        {
+                            <h6 class="mb-0 fw-bold text-muted">Unknown User</h6>
+                        }
+                        <small class="text-muted">
+                            <i class="bi bi-clock"></i> @post.CreatedAt.ToString("MMM d, yyyy h:mm tt")
+                        </small>
+                    </div>
+                </div>
+
+                <!-- Post Content -->
+                @if (!string.IsNullOrWhiteSpace(post.Content))
+                {
+                    <div class="post-content">
+                        @Html.Raw(post.Content)
+                    </div>
+                }
+
+                <!-- Post Image -->
+                @if (!string.IsNullOrEmpty(post.ImageUrl))
+                {
+                    <div class="post-image-container">
+                        <img src="@post.ImageUrl" alt="Post image" class="post-image" loading="lazy" 
+                             onerror="this.style.display='none'" />
+                    </div>
+                }
+
+                <!-- Post Stats - Clickable to see who liked/commented -->
+                <div class="post-stats d-flex justify-content-between text-muted small px-4 py-2">
+                    <a href="javascript:void(0)" class="text-decoration-none text-muted likes-link" 
+                       onclick="showLikedBy('@post.Id')" title="Click to see who liked">
+                        <i class="bi bi-heart-fill" style="color: #ef4444;"></i> 
+                        <span class="like-count">@post.LikeCount</span> Likes
+                    </a>
+                    <a href="javascript:void(0)" class="text-decoration-none text-muted comments-link"
+                       onclick="toggleComments('@post.Id')" title="Click to view comments">
+                        <i class="bi bi-chat-fill" style="color: #7c3aed;"></i> 
+                        <span class="comment-count">@post.CommentCount</span> Comments
+                    </a>
+                </div>
+
+                <!-- Post Actions -->
+                <div class="post-actions">
+                    <button type="button" class="post-action-btn @(post.IsLikedByUser ? "liked" : "")" onclick="likePost('@post.Id', this)" data-post-id="@post.Id">
+                        <i class="bi @(post.IsLikedByUser ? "bi-heart-fill" : "bi-heart")"></i>
+                        <span>Like</span>
+                    </button>
+                    <button type="button" class="post-action-btn" onclick="openCommentForm('@post.Id')">
+                        <i class="bi bi-chat-dots"></i>
+                        <span>Comment</span>
+                    </button>
+                    <button type="button" class="post-action-btn" onclick="sharePost('@post.Id')">
+                        <i class="bi bi-share"></i>
+                        <span>Share</span>
+                    </button>
+                </div>
+
+                <!-- Inline Comment Form -->
+                <div id="commentForm-@post.Id" class="comment-form" style="display: none; padding: 12px 20px; border-top: 1px solid #f5f7ff; background: #fafbff;">
+                    <div class="d-flex gap-2">
+                        <textarea class="form-control form-control-sm" placeholder="Write a comment..." style="border-color: #e8ecff; border-radius: 6px; resize: none; min-height: 40px;"></textarea>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="submitComment('@post.Id', this)" style="height: fit-content;">Post</button>
+                    </div>
+                </div>
+
+                <!-- Comments Section (loaded dynamically) -->
+                <div id="comments-@post.Id" class="comments-section" style="display: none;">
+                    <div class="comments-loading text-center py-3">
+                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <span class="ms-2 text-muted">Loading comments...</span>
+                    </div>
+                    <div class="comments-list px-4 pb-3"></div>
+                </div>
+
+                <!-- Likes Modal (who liked) -->
+                <div id="likesModal-@post.Id" class="likes-modal" style="display: none;">
+                    <div class="likes-modal-content">
+                        <div class="likes-modal-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0 fw-bold">People who liked this</h6>
+                            <button type="button" class="btn-close" onclick="hideLikedBy('@post.Id')"></button>
+                        </div>
+                        <div class="likes-list">
+                            <div class="text-center py-3">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="empty-state-container">
+            <div class="empty-state">
+                <div class="empty-state-icon">
+                    <img src="~/img/medhasya-logo.svg" alt="Medhasya" class="empty-state-logo" />
+                </div>
+                <h4 class="empty-state-title">Welcome to Medhasya</h4>
+                <p class="empty-state-description">No posts yet. Start connecting with people to see posts on your feed</p>
+                <a href="/Connections" class="btn btn-primary">
+                    <i class="bi bi-people-fill"></i> Find Connections
+                </a>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Pagination -->
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            @if (Model.CurrentPage > 1)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="?page=@(Model.CurrentPage - 1)">Previous</a>
+                </li>
+            }
+
+            @for (int i = 1; i <= Model.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+                    <a class="page-link" href="?page=@i">@i</a>
+                </li>
+            }
+
+            @if (Model.CurrentPage < Model.TotalPages)
+            {
+                <li class="page-item">
+                    <a class="page-link" href="?page=@(Model.CurrentPage + 1)">Next</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
+
+@section Scripts {
+    <script>
+        // Show toast notification
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast-notification ${type}`;
+            toast.innerHTML = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease-out forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Post Submission with Image Support
+        document.getElementById('composeForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const content = document.getElementById('postContent').value.trim();
+            const imageInput = document.getElementById('imageInput');
+            const hasImage = imageInput.files && imageInput.files.length > 0;
+
+            // Check if we have content or an image
+            if (!content && !hasImage) {
+                showToast('Please enter some content or add an image', 'error');
+                return;
+            }
+
+            try {
+                // Use FormData to handle both text and file upload
+                const formData = new FormData(this);
+                
+                console.log('Submitting form with content:', content);
+                console.log('Has image:', hasImage);
+                if (hasImage) {
+                    console.log('Image file:', imageInput.files[0].name);
+                }
+                
+                const response = await fetch(this.action, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    document.getElementById('postContent').value = '';
+                    removeImagePreview(); // Clear image preview
+                    showToast('Post created successfully!', 'success');
+                    
+                    // Fetch the latest feed instead of full page reload
+                    setTimeout(() => {
+                        loadLatestFeed();
+                    }, 500);
+                } else {
+                    const text = await response.text();
+                    console.error('Post creation failed:', response.status, text);
+                    showToast('Failed to create post: ' + text, 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error creating post: ' + error.message, 'error');
+            }
+        });
+
+        // Load latest feed via AJAX
+        async function loadLatestFeed() {
+            try {
+                const response = await fetch('/Feed?handler=FeedJson&page=1', {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success && data.posts) {
+                        const feedContainer = document.getElementById('feedContainer');
+                        
+                        // Clear existing feed
+                        feedContainer.innerHTML = '';
+                        
+                        // Build and insert new feed HTML
+                        data.posts.forEach(post => {
+                            const postHtml = createPostElement(post);
+                            feedContainer.innerHTML += postHtml;
+                        });
+                        
+                        showToast('Feed refreshed with latest posts!', 'success');
+                    }
+                } else {
+                    // Fallback to page reload
+                    location.reload();
+                }
+            } catch (error) {
+                console.error('Error loading feed:', error);
+                // Fallback to page reload if AJAX fails
+                location.reload();
+            }
+        }
+
+        // Create post element HTML with URL link conversion
+        function createPostElement(post) {
+            const userInitial = post.user?.firstName?.charAt(0) || '?';
+            const userFullName = post.user?.firstName && post.user?.lastName 
+                ? `${post.user.firstName} ${post.user.lastName}` 
+                : 'Unknown User';
+            const createdAt = new Date(post.createdAt).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            // Process content to convert URLs to clickable links
+            const processedContent = processContentUrls(post.content || '');
+            
+            const imageHtml = post.imageUrl 
+                ? `<div class="post-image-container">
+                     <img src="${post.imageUrl}" alt="Post image" class="post-image" loading="lazy" 
+                          onerror="this.style.display='none'" />
+                   </div>` 
+                : '';
+            
+            return `
+                <div class="post-card fade-in" data-post-id="${post.id}">
+                    <div class="post-header">
+                        <div class="post-avatar">${userInitial}</div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0 fw-bold">
+                                <a href="/Profile?id=${post.userId}" class="text-decoration-none text-dark">
+                                    ${userFullName}
+                                </a>
+                            </h6>
+                            <small class="text-muted">
+                                <i class="bi bi-clock"></i> ${createdAt}
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="post-content">
+                        ${processedContent}
+                    </div>
+
+                    ${imageHtml}
+
+                    <div class="post-stats d-flex justify-content-between text-muted small px-4 py-2">
+                        <a href="javascript:void(0)" class="text-decoration-none text-muted likes-link" 
+                           onclick="showLikedBy('${post.id}')" title="Click to see who liked">
+                            <i class="bi bi-heart-fill" style="color: #ef4444;"></i>
+                            <span class="like-count">${post.likeCount || 0}</span> Likes
+                        </a>
+                        <a href="javascript:void(0)" class="text-decoration-none text-muted comments-link"
+                           onclick="toggleComments('${post.id}')" title="Click to view comments">
+                            <i class="bi bi-chat-fill" style="color: #7c3aed;"></i>
+                            <span class="comment-count">${post.commentCount || 0}</span> Comments
+                        </a>
+                    </div>
+
+                    <div class="post-actions">
+                        <button type="button" class="post-action-btn ${post.isLikedByUser ? 'liked' : ''}" onclick="likePost('${post.id}', this)" data-post-id="${post.id}">
+                            <i class="bi ${post.isLikedByUser ? 'bi-heart-fill' : 'bi-heart'}"></i>
+                            <span>Like</span>
+                        </button>
+                        <button type="button" class="post-action-btn" onclick="openCommentForm('${post.id}')">
+                            <i class="bi bi-chat-dots"></i>
+                            <span>Comment</span>
+                        </button>
+                        <button type="button" class="post-action-btn" onclick="sharePost('${post.id}')">
+                            <i class="bi bi-share"></i>
+                            <span>Share</span>
+                        </button>
+                    </div>
+
+                    <div id="commentForm-${post.id}" class="comment-form" style="display: none; padding: 12px 20px; border-top: 1px solid #f5f7ff; background: #fafbff;">
+                        <div class="d-flex gap-2">
+                            <textarea class="form-control form-control-sm" placeholder="Write a comment..." style="border-color: #e8ecff; border-radius: 6px; resize: none; min-height: 40px;"></textarea>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="submitComment('${post.id}', this)" style="height: fit-content;">Post</button>
+                        </div>
+                    </div>
+
+                    <div id="comments-${post.id}" class="comments-section" style="display: none;">
+                        <div class="comments-loading text-center py-3">
+                            <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <span class="ms-2 text-muted">Loading comments...</span>
+                        </div>
+                        <div class="comments-list px-4 pb-3"></div>
+                    </div>
+
+                    <div id="likesModal-${post.id}" class="likes-modal" style="display: none;">
+                        <div class="likes-modal-content">
+                            <div class="likes-modal-header d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0 fw-bold">People who liked this</h6>
+                                <button type="button" class="btn-close" onclick="hideLikedBy('${post.id}')"></button>
+                            </div>
+                            <div class="likes-list">
+                                <div class="text-center py-3">
+                                    <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Process content to convert URLs to clickable links
+        function processContentUrls(content) {
+            if (!content) return '';
+            
+            // Convert URLs to clickable links
+            const urlPattern = /(https?:\/\/[^\s<]+)/gi;
+            content = content.replace(urlPattern, '<a href="$1" target="_blank" rel="noopener noreferrer" class="post-link text-primary">$1</a>');
+            
+            // Remove image placeholders (they should be handled via ImageUrl)
+            content = content.replace(/📷\s*\[Image:[^\]]+\]/g, '');
+            
+            return content;
+        }
+
+        // Like/Unlike Post - Toggle functionality
+        async function likePost(postId, button) {
+            try {
+                button.disabled = true;
+                const isCurrentlyLiked = button.classList.contains('liked');
+                const handler = isCurrentlyLiked ? 'Unlike' : 'Like';
+                
+                console.log(`${handler} post:`, postId, 'Currently liked:', isCurrentlyLiked);
+                
+                const response = await fetch(`?handler=${handler}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ postId: postId })
+                });
+
+                console.log('Response status:', response.status);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Result:', result);
+                    
+                    // Toggle the liked state
+                    button.classList.toggle('liked');
+                    const icon = button.querySelector('i');
+                    
+                    if (button.classList.contains('liked')) {
+                        icon.classList.remove('bi-heart');
+                        icon.classList.add('bi-heart-fill');
+                    } else {
+                        icon.classList.remove('bi-heart-fill');
+                        icon.classList.add('bi-heart');
+                    }
+                    
+                    // Update like count
+                    const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+                    const likeCountSpan = postCard.querySelector('.like-count');
+                    if (result.likeCount !== undefined) {
+                        likeCountSpan.textContent = result.likeCount;
+                    }
+                    
+                    showToast(button.classList.contains('liked') ? '👍 Liked!' : '💔 Unliked', 'success');
+                } else {
+                    const text = await response.text();
+                    console.error('Error response:', text);
+                    showToast('Failed to update like. Status: ' + response.status, 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error: ' + error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        // Comment Functions
+        function openCommentForm(postId) {
+            const form = document.getElementById(`commentForm-${postId}`);
+            if (form) {
+                form.style.display = form.style.display === 'none' ? 'block' : 'none';
+                if (form.style.display === 'block') {
+                    const textarea = form.querySelector('textarea');
+                    if (textarea) {
+                        textarea.focus();
+                    }
+                }
+            }
+        }
+
+        async function submitComment(postId, button) {
+            const form = document.getElementById(`commentForm-${postId}`);
+            if (!form) {
+                showToast('Comment form not found', 'error');
+                return;
+            }
+            
+            const textarea = form.querySelector('textarea');
+            if (!textarea) {
+                showToast('Textarea not found', 'error');
+                return;
+            }
+            
+            const content = textarea.value.trim();
+            
+            if (!content) {
+                showToast('Please enter a comment', 'error');
+                return;
+            }
+
+            try {
+                button.disabled = true;
+                console.log('Submitting comment for post:', postId, 'with content:', content);
+                
+                // Send to Razor Pages handler - it will extract userId from claims
+                const response = await fetch('?handler=Comment', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        postId: postId,           // Use camelCase as Razor Pages will map it
+                        commentContent: content   // Use camelCase
+                    })
+                });
+
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log('Comment result:', result);
+                    
+                    if (result.success) {
+                        textarea.value = '';
+                        form.style.display = 'none';
+                        
+                        const postCard = document.querySelector(`[data-post-id="${postId}"]`);
+                        const commentCountSpan = postCard.querySelector('.comment-count');
+                        commentCountSpan.textContent = parseInt(commentCountSpan.textContent) + 1;
+                        
+                        showToast('Comment posted!', 'success');
+                    } else {
+                        showToast(result.message || 'Failed to post comment', 'error');
+                    }
+                } else {
+                    const text = await response.text();
+                    console.error('Error response:', response.status, text);
+                    showToast('Failed to post comment. Status: ' + response.status + '. Error: ' + text, 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error posting comment: ' + error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        // Image Upload - Store file for later upload
+        let selectedImageFile = null;
+
+        document.getElementById('btnImage').addEventListener('click', function (e) {
+            e.preventDefault();
+            document.getElementById('imageInput').click();
+        });
+
+        document.getElementById('imageInput').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Validate file type
+                const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+                if (!validTypes.includes(file.type)) {
+                    showToast('Please select a valid image file (JPG, PNG, GIF, or WebP)', 'error');
+                    this.value = '';
+                    return;
+                }
+                
+                // Validate file size (max 5MB)
+                if (file.size > 5 * 1024 * 1024) {
+                    showToast('Image size must be less than 5MB', 'error');
+                    this.value = '';
+                    return;
+                }
+                
+                selectedImageFile = file;
+                
+                // Show preview using the built-in preview container
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    document.getElementById('imagePreviewImg').src = event.target.result;
+                    document.getElementById('imageFileName').textContent = file.name;
+                    document.getElementById('imagePreviewContainer').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+                
+                showToast(`Image selected: ${file.name}`, 'success');
+            }
+        });
+
+        function removeImagePreview() {
+            document.getElementById('imagePreviewContainer').style.display = 'none';
+            document.getElementById('imagePreviewImg').src = '';
+            document.getElementById('imageFileName').textContent = '';
+            document.getElementById('imageInput').value = '';
+            selectedImageFile = null;
+        }
+
+        // Link Insertion - Properly format URL
+        document.getElementById('btnLink').addEventListener('click', function (e) {
+            e.preventDefault();
+            document.getElementById('linkModal').style.display = 'block';
+            document.getElementById('linkInput').focus();
+        });
+
+        function closeLinkModal() {
+            document.getElementById('linkModal').style.display = 'none';
+            document.getElementById('linkInput').value = '';
+        }
+
+        function insertLink() {
+            let url = document.getElementById('linkInput').value.trim();
+            if (!url) {
+                showToast('Please enter a URL', 'error');
+                return;
+            }
+            
+            // Add https:// if not present
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                url = 'https://' + url;
+            }
+            
+            const textarea = document.getElementById('postContent');
+            // Just insert the URL - it will be converted to a link by the API
+            textarea.value += `\n${url}`;
+            closeLinkModal();
+            showToast('Link added!', 'success');
+        }
+
+        // Allow Enter key in link modal
+        document.getElementById('linkInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                insertLink();
+            }
+        });
+
+        // Emoji Picker
+        document.getElementById('btnEmoji').addEventListener('click', function (e) {
+            e.preventDefault();
+            const textarea = document.getElementById('postContent');
+            const emojis = ['😀', '😂', '❤️', '👍', '🎉', '🚀', '💪', '🤔', '😍', '🔥'];
+            const selected = emojis[Math.floor(Math.random() * emojis.length)];
+            textarea.value += selected;
+            textarea.focus();
+            showToast(`Emoji added: ${selected}`, 'success');
+        });
+
+        // Share Function
+        function sharePost(postId) {
+            try {
+                const shareUrl = `${window.location.origin}/Feed?post=${postId}`;
+                console.log('Sharing post:', postId, 'URL:', shareUrl);
+                
+                if (navigator.share) {
+                    navigator.share({
+                        title: 'Medhasya Post',
+                        url: shareUrl,
+                        text: 'Check out this post!'
+                    }).catch((error) => {
+                        console.error('Share error:', error);
+                        // Fallback to clipboard
+                        navigator.clipboard.writeText(shareUrl);
+                        showToast('Link copied to clipboard!', 'success');
+                    });
+                } else {
+                    navigator.clipboard.writeText(shareUrl);
+                    showToast('Link copied to clipboard!', 'success');
+                }
+            } catch (error) {
+                console.error('Share error:', error);
+                showToast('Failed to share: ' + error.message, 'error');
+            }
+        }
+
+        // Show who liked a post
+        async function showLikedBy(postId) {
+            const modal = document.getElementById(`likesModal-${postId}`);
+            const listContainer = modal.querySelector('.likes-list');
+            
+            // Show the modal
+            modal.style.display = 'flex';
+            
+            // Show loading state
+            listContainer.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted mb-0">Loading likes...</p>
+                </div>
+            `;
+            
+            try {
+                const response = await fetch(`?handler=GetLikes&postId=${postId}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    listContainer.innerHTML = '';
+                    
+                    if (data.success && data.likedBy && data.likedBy.length > 0) {
+                        data.likedBy.forEach(user => {
+                            const userInitial = user.firstName?.[0] || '?';
+                            const userItem = document.createElement('div');
+                            userItem.className = 'like-item';
+                            userItem.innerHTML = `
+                                <div class="user-avatar">${userInitial}</div>
+                                <div class="user-info">
+                                    <a href="/Profile?id=${user.userId}" class="user-name">
+                                        ${user.fullName || 'Unknown User'}
+                                    </a>
+                                    <span class="liked-time">
+                                        <i class="bi bi-heart-fill text-danger"></i> Liked this post
+                                    </span>
+                                </div>
+                            `;
+                            listContainer.appendChild(userItem);
+                        });
+                    } else {
+                        listContainer.innerHTML = `
+                            <div class="empty-state">
+                                <i class="bi bi-heart"></i>
+                                <p class="mb-0">No likes yet</p>
+                                <small>Be the first to like this post!</small>
+                            </div>
+                        `;
+                    }
+                } else {
+                    listContainer.innerHTML = `
+                        <div class="empty-state">
+                            <i class="bi bi-exclamation-circle text-danger"></i>
+                            <p class="mb-0 text-danger">Failed to load likes</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading likes:', error);
+                listContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-exclamation-circle text-danger"></i>
+                        <p class="mb-0 text-danger">Error loading likes</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Hide liked by modal
+        function hideLikedBy(postId) {
+            const modal = document.getElementById(`likesModal-${postId}`);
+            modal.style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('likes-modal')) {
+                e.target.style.display = 'none';
+            }
+        });
+
+        // Toggle comments section - Load and display comments
+        async function toggleComments(postId) {
+            const commentsSection = document.getElementById(`comments-${postId}`);
+            const isVisible = commentsSection.style.display === 'block';
+            
+            // Hide all other comments sections first
+            document.querySelectorAll('.comments-section').forEach(section => {
+                section.style.display = 'none';
+            });
+            
+            if (isVisible) {
+                // Already visible, just hide it
+                commentsSection.style.display = 'none';
+                return;
+            }
+            
+            // Show the section with loading state
+            commentsSection.style.display = 'block';
+            const loadingDiv = commentsSection.querySelector('.comments-loading');
+            const listDiv = commentsSection.querySelector('.comments-list');
+            
+            if (loadingDiv) loadingDiv.style.display = 'flex';
+            if (listDiv) listDiv.innerHTML = '';
+            
+            try {
+                console.log('Fetching comments for post:', postId);
+                const response = await fetch(`?handler=GetComments&postId=${postId}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                console.log('Comments response status:', response.status);
+                const responseText = await response.text();
+                console.log('Comments response body:', responseText);
+                
+                if (loadingDiv) loadingDiv.style.display = 'none';
+                
+                if (response.ok) {
+                    let data;
+                    try {
+                        data = JSON.parse(responseText);
+                    } catch (e) {
+                        console.error('Failed to parse JSON:', e);
+                        listDiv.innerHTML = '<div class="p-3 text-center text-danger">Invalid response format</div>';
+                        return;
+                    }
+                    
+                    console.log('Parsed comments data:', data);
+                    
+                    if (data.success && data.comments && data.comments.length > 0) {
+                        listDiv.innerHTML = '';
+                        data.comments.forEach(comment => {
+                            const userName = comment.user?.fullName || comment.userName || 'Unknown User';
+                            const userInitial = (comment.user?.firstName?.[0] || userName[0] || '?').toUpperCase();
+                            const createdAt = new Date(comment.createdAt).toLocaleString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            });
+                            
+                            const commentElement = document.createElement('div');
+                            commentElement.className = 'comment';
+                            commentElement.innerHTML = `
+                                <div class="comment-avatar">${userInitial}</div>
+                                <div class="comment-body">
+                                    <a href="/Profile?id=${comment.userId}" class="text-decoration-none fw-medium" style="color: #050505; font-size: 13px;">
+                                        ${userName}
+                                    </a>
+                                    <div style="font-size: 15px; color: #050505; margin-top: 2px;">
+                                        ${comment.content}
+                                    </div>
+                                    <small class="text-muted" style="font-size: 12px;">${createdAt}</small>
+                                </div>
+                            `;
+                            listDiv.appendChild(commentElement);
+                        });
+                    } else {
+                        listDiv.innerHTML = `
+                            <div class="text-center py-4">
+                                <i class="bi bi-chat-dots text-muted" style="font-size: 32px;"></i>
+                                <p class="text-muted mb-0 mt-2">No comments yet</p>
+                                <small class="text-muted">Be the first to comment!</small>
+                            </div>
+                        `;
+                    }
+                } else {
+                    console.error('Failed to load comments:', response.status, responseText);
+                    listDiv.innerHTML = '<div class="p-3 text-center text-danger">Failed to load comments</div>';
+                }
+            } catch (error) {
+                console.error('Error loading comments:', error);
+                if (loadingDiv) loadingDiv.style.display = 'none';
+                listDiv.innerHTML = '<div class="p-3 text-center text-danger">Error loading comments</div>';
+            }
+        }
+    </script>
+}

@@ -1,0 +1,9 @@
+{
+  "outputFileName": "wwwroot/lib/bundle/site.min.css",
+  "inputFiles": [
+    "wwwroot/lib/bootstrap/bootstrap.min.css",
+    "wwwroot/lib/bootstrap-icons/bootstrap-icons.min.css",
+    "wwwroot/css/site-modern.css",
+    "wwwroot/css/animations.css"
+  ]
+}

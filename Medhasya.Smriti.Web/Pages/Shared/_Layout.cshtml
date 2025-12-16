@@ -1,0 +1,156 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Medhasya - Professional Social Network for meaningful connections">
+    <meta name="referrer" content="no-referrer" />
+    <title>@ViewData["Title"] - Medhasya</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="~/img/medhasya-logo.svg">
+    <link rel="shortcut icon" type="image/svg+xml" href="~/img/medhasya-logo.svg">
+
+    <!-- Local Bootstrap CSS -->
+    <link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true" />
+    
+    <!-- Local Bootstrap Icons - No version hash for compatibility -->
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    
+    <!-- Segoe UI Font -->
+    <link href="~/fonts/segoe-ui.css" rel="stylesheet" asp-append-version="true" />
+    
+    <!-- Local Site CSS -->
+    <link rel="stylesheet" href="~/css/site-modern.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/animations.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/theme-light.css" asp-append-version="true" />
+    
+    <!-- Preload critical resources -->
+    <link rel="preload" href="~/lib/bootstrap-icons/bootstrap-icons.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="~/lib/bootstrap/dist/css/bootstrap.min.css" as="style">
+    
+    <!-- DNS Prefetch -->
+    <link rel="dns-prefetch" href="https://localhost:5001" />
+</head>
+<body>
+    <div class="main-container">
+        <!-- Navigation Bar -->
+        <nav class="navbar navbar-expand-lg navbar-light sticky-top bg-white border-bottom shadow-sm">
+            <div class="container-fluid px-4">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
+                    <img src="~/img/medhasya-logo.svg" alt="Medhasya" width="32" height="32" class="d-inline-block">
+                    <span class="d-none d-md-inline">Medhasya</span>
+                </a>
+                
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto gap-3">
+                        <li class="nav-item">
+                            <a class="nav-link d-flex align-items-center gap-2" href="/Feed">
+                                <i class="bi bi-house-fill"></i>
+                                <span class="d-none d-lg-inline">Feed</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link d-flex align-items-center gap-2" href="/Search">
+                                <i class="bi bi-search"></i>
+                                <span class="d-none d-lg-inline">Search</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link d-flex align-items-center gap-2" href="/Connections">
+                                <i class="bi bi-people-fill"></i>
+                                <span class="d-none d-lg-inline">Connections</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link position-relative d-flex align-items-center gap-2" href="/Notifications">
+                                <i class="bi bi-bell-fill"></i>
+                                <span class="d-none d-lg-inline">Notifications</span>
+                                @if (User.Identity?.IsAuthenticated == true)
+                                {
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" data-notification-badge>0</span>
+                                }
+                            </a>
+                        </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle"></i>
+                                    <span class="d-none d-lg-inline">@(User.FindFirst("preferred_username")?.Value ?? User.Identity?.Name ?? "Profile")</span>
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="navbarDropdown">
+                                    <li><a class="dropdown-item" href="/Profile"><i class="bi bi-person me-2"></i> My Profile</a></li>
+                                    <li><a class="dropdown-item" href="/Profile/Edit"><i class="bi bi-pencil me-2"></i> Edit Profile</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <form method="post" asp-page="/Account/Logout">
+                                            <button type="submit" class="dropdown-item text-danger">
+                                                <i class="bi bi-box-arrow-right me-2"></i> Logout
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="btn btn-primary btn-sm px-3 d-flex align-items-center gap-2" href="/Account/Login">
+                                    <i class="bi bi-box-arrow-in-right"></i>
+                                    <span class="d-none d-sm-inline">Login</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="btn btn-outline-secondary btn-sm" href="/Account/Diagnose" title="Troubleshoot authentication issues" aria-label="Diagnose">
+                                    <i class="bi bi-bug"></i>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main role="main" class="flex-shrink-0">
+            @RenderBody()
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer mt-auto py-3 bg-light border-top">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="text-muted mb-0">&copy; 2024 Medhasya. All rights reserved.</p>
+                    </div>
+                    <div class="col-md-6 text-end">
+                        <a href="#" class="text-muted text-decoration-none me-3">Privacy</a>
+                        <a href="#" class="text-muted text-decoration-none me-3">Terms</a>
+                        <a href="#" class="text-muted text-decoration-none">Help</a>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true" defer></script>
+    
+    <!-- SignalR Client -->
+    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true" defer></script>
+    
+    <!-- SignalR with MessagePack Protocol -->
+    <script src="~/lib/signalr/signalr-protocol-msgpack.min.js" asp-append-version="true" defer></script>
+    
+    <!-- Site JS -->
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
+    <script src="~/js/signalr-client.js" asp-append-version="true" defer></script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

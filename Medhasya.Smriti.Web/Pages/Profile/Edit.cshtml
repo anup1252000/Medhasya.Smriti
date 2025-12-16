@@ -1,0 +1,198 @@
+@page "/Profile/Edit"
+@model EditModel
+@{
+    ViewData["Title"] = "Edit Profile";
+}
+
+@if (Model?.User == null)
+{
+    <div class="container-fluid">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="alert alert-warning" role="alert">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <strong>Unable to Load Profile</strong>
+                    <p class="mt-2">We couldn't load your profile information. Please try again or contact support.</p>
+                    <a href="/Profile" class="btn btn-secondary mt-3">
+                        <i class="bi bi-arrow-left"></i> Back to Profile
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+    <div class="card fade-in">
+        <div class="card-header">
+<i class="bi bi-pencil-square"></i> Edit Your Profile
+             </div>
+     <div class="card-body">
+         <form method="post" class="needs-validation" novalidate>
+        <!-- Basic Information Section -->
+            <div class="mb-4">
+  <h5 class="fw-bold mb-3"><i class="bi bi-person-vcard"></i> Basic Information</h5>
+ <div class="row">
+           <div class="col-md-6">
+              <div class="mb-3">
+    <label class="form-label" for="firstName">First Name</label>
+         <input type="text" class="form-control" id="firstName" name="firstName" value="@Model.User?.FirstName" required>
+       </div>
+             </div>
+     <div class="col-md-6">
+   <div class="mb-3">
+    <label class="form-label" for="lastName">Last Name</label>
+         <input type="text" class="form-control" id="lastName" name="lastName" value="@Model.User?.LastName" required>
+ </div>
+                 </div>
+           </div>
+                   <div class="mb-3">
+          <label class="form-label" for="bio">Bio</label>
+        <textarea class="form-control" id="bio" name="bio" rows="3" placeholder="Tell us about yourself...">@Model.User?.Bio</textarea>
+       </div>
+     </div>
+
+      <!-- Location & Contact Section -->
+                <div class="mb-4">
+         <h5 class="fw-bold mb-3"><i class="bi bi-geo-alt"></i> Location & Contact</h5>
+              <div class="row">
+    <div class="col-md-6">
+                <div class="mb-3">
+<label class="form-label" for="location">Location</label>
+     <input type="text" class="form-control" id="location" name="location" value="@Model.User?.Location" placeholder="City, Country">
+     </div>
+         </div>
+    <div class="col-md-6">
+       <div class="mb-3">
+            <label class="form-label" for="website">Website</label>
+          <input type="url" class="form-control" id="website" name="website" value="@Model.User?.Website" placeholder="https://example.com">
+        </div>
+          </div>
+           </div>
+     </div>
+
+     <!-- Skills Section -->
+              <div class="mb-4">
+         <h5 class="fw-bold mb-3"><i class="bi bi-star"></i> Skills</h5>
+  <div class="mb-3">
+ <label class="form-label" for="skills">Add Skills (comma-separated)</label>
+        <textarea class="form-control" id="skills" name="skills" rows="3" placeholder="e.g., C#, ASP.NET Core, JavaScript, React"></textarea>
+      <small class="text-muted d-block mt-2">Separate multiple skills with commas</small>
+     </div>
+      </div>
+
+    <!-- Experience Section -->
+                <div class="mb-4">
+               <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold mb-0"><i class="bi bi-briefcase"></i> Experience</h5>
+       <button type="button" class="btn btn-outline-primary btn-sm" onclick="addExperience()">
+  <i class="bi bi-plus"></i> Add Experience
+     </button>
+        </div>
+           <div id="experienceContainer"></div>
+   </div>
+
+        <!-- Education Section -->
+           <div class="mb-4">
+           <div class="d-flex justify-content-between align-items-center mb-3">
+ <h5 class="fw-bold mb-0"><i class="bi bi-mortarboard"></i> Education</h5>
+  <button type="button" class="btn btn-outline-primary btn-sm" onclick="addEducation()">
+  <i class="bi bi-plus"></i> Add Education
+           </button>
+   </div>
+        <div id="educationContainer"></div>
+         </div>
+
+       <!-- Action Buttons -->
+          <div class="d-flex gap-2 mt-4 pt-3 border-top">
+          <button type="submit" class="btn btn-primary">
+    <i class="bi bi-check-circle"></i> Save Changes
+        </button>
+       <a href="/Profile" class="btn btn-outline-secondary">
+   <i class="bi bi-x-circle"></i> Cancel
+</a>
+    </div>
+   </form>
+       </div>
+            </div>
+     </div>
+    </div>
+</div>
+}
+
+@section Scripts {
+    <script>
+        function addExperience() {
+         const container = document.getElementById('experienceContainer');
+            const id = new Date().getTime();
+          const html = `
+       <div class="card mb-3" id="exp-${id}">
+              <div class="card-body">
+       <div class="row mb-3">
+      <div class="col-md-6">
+            <label class="form-label">Job Title</label>
+      <input type="text" class="form-control form-control-sm" name="experiences[].title" placeholder="e.g., Senior Developer" required>
+  </div>
+   <div class="col-md-6">
+     <label class="form-label">Company</label>
+             <input type="text" class="form-control form-control-sm" name="experiences[].company" placeholder="e.g., Tech Corp" required>
+    </div>
+      </div>
+          <div class="mb-3">
+    <label class="form-label">Description</label>
+       <textarea class="form-control form-control-sm" name="experiences[].description" rows="2" placeholder="What did you accomplish?"></textarea>
+     </div>
+       <div class="row">
+   <div class="col-md-6">
+       <label class="form-label">Start Date</label>
+            <input type="date" class="form-control form-control-sm" name="experiences[].startDate" required>
+       </div>
+     <div class="col-md-6">
+ <label class="form-label">End Date</label>
+     <input type="date" class="form-control form-control-sm" name="experiences[].endDate">
+        </div>
+            </div>
+       <button type="button" class="btn btn-sm btn-danger mt-3" onclick="this.closest('.card').remove()">
+           <i class="bi bi-trash"></i> Remove
+</button>
+       </div>
+        </div>
+            `;
+   container.insertAdjacentHTML('beforeend', html);
+        }
+
+function addEducation() {
+     const container = document.getElementById('educationContainer');
+ const id = new Date().getTime();
+            const html = `
+          <div class="card mb-3" id="edu-${id}">
+  <div class="card-body">
+  <div class="row mb-3">
+               <div class="col-md-6">
+            <label class="form-label">School/University</label>
+      <input type="text" class="form-control form-control-sm" name="education[].school" placeholder="e.g., Stanford University" required>
+       </div>
+         <div class="col-md-6">
+       <label class="form-label">Field of Study</label>
+            <input type="text" class="form-control form-control-sm" name="education[].fieldOfStudy" placeholder="e.g., Computer Science" required>
+ </div>
+ </div>
+          <div class="row">
+       <div class="col-md-6">
+       <label class="form-label">Graduation Year</label>
+<input type="number" class="form-control form-control-sm" name="education[].graduationYear" placeholder="2025" min="1950" max="2050" required>
+  </div>
+    </div>
+      <button type="button" class="btn btn-sm btn-danger mt-3" onclick="this.closest('.card').remove()">
+           <i class="bi bi-trash"></i> Remove
+              </button>
+           </div>
+      </div>
+        `;
+     container.insertAdjacentHTML('beforeend', html);
+        }
+    </script>
+}

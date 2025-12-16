@@ -1,0 +1,99 @@
+@page "/Account/Diagnose"
+@model DiagnoseModel
+@{
+    ViewData["Title"] = "Authentication Diagnostics";
+}
+
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-12">
+            <h2>?? Authentication Diagnostics</h2>
+            <hr>
+
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-info text-white">
+                            <h5>Current Session Status</h5>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>Is Authenticated:</strong> <span class="badge @(User.Identity?.IsAuthenticated == true ? "bg-success" : "bg-danger")">@(User.Identity?.IsAuthenticated == true ? "YES" : "NO")</span></p>
+                            <p><strong>User Identity:</strong> @User.Identity?.Name ?? "Not Authenticated"</p>
+                            <p><strong>Auth Token in Session:</strong> <span class="badge @(string.IsNullOrEmpty(Model.AuthToken) ? "bg-danger" : "bg-success")">@(string.IsNullOrEmpty(Model.AuthToken) ? "NOT FOUND" : "FOUND")</span></p>
+                            <p><strong>User ID in Session:</strong> <span class="badge @(string.IsNullOrEmpty(Model.UserId) ? "bg-danger" : "bg-success")">@(string.IsNullOrEmpty(Model.UserId) ? "NOT FOUND" : Model.UserId)</span></p>
+                            <p><strong>User Email in Session:</strong> <span class="badge @(string.IsNullOrEmpty(Model.UserEmail) ? "bg-danger" : "bg-success")">@(string.IsNullOrEmpty(Model.UserEmail) ? "NOT FOUND" : Model.UserEmail)</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-warning text-dark">
+                            <h5>API Configuration</h5>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>API Base URL:</strong> <code>@Model.ApiBaseUrl</code></p>
+                            <p><strong>API Reachable:</strong> <span class="badge @(Model.IsApiReachable ? "bg-success" : "bg-danger")">@(Model.IsApiReachable ? "YES" : "NO")</span></p>
+                            <p><strong>Auth Endpoint:</strong> <code>@(Model.ApiBaseUrl)/api/auth/login</code></p>
+                            <p><strong>Register Endpoint:</strong> <code>@(Model.ApiBaseUrl)/api/auth/register</code></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-secondary text-white">
+                            <h5>?? Test Authentication Endpoints</h5>
+                        </div>
+                        <div class="card-body">
+                            <form method="post" asp-page-handler="TestLogin">
+                                <div class="mb-3">
+                                    <label for="testEmail" class="form-label">Test Email</label>
+                                    <input type="email" class="form-control" id="testEmail" name="testEmail" value="test@example.com" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Test Login Endpoint</button>
+                            </form>
+
+                            @if (!string.IsNullOrEmpty(Model.TestResult))
+                            {
+                                <div class="alert @(Model.TestSuccess ? "alert-success" : "alert-danger") mt-3">
+                                    <h6>Test Result:</h6>
+                                    <pre>@Model.TestResult</pre>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header bg-danger text-white">
+                            <h5>?? Clear Session & Logout</h5>
+                        </div>
+                        <div class="card-body">
+                            <p>Clear all session data and start fresh:</p>
+                            <form method="post" asp-page-handler="ClearSession" onsubmit="return confirm('Clear all session data?');">
+                                <button type="submit" class="btn btn-danger">Clear Session & Logout</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <a href="/Account/Login" class="btn btn-outline-primary">Back to Login</a>
+                <a href="/" class="btn btn-outline-secondary">Go Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card { margin-bottom: 1rem; }
+    code { background-color: #f4f4f4; padding: 2px 6px; border-radius: 3px; }
+    pre { background-color: #f4f4f4; padding: 1rem; border-radius: 5px; max-height: 300px; overflow-y: auto; }
+</style>

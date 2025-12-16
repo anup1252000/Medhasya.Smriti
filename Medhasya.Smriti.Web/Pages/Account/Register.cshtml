@@ -1,0 +1,94 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-body p-5">
+                    <h2 class="text-center mb-4">
+                        <i class="bi bi-lightning-fill text-primary"></i> Create Account
+                    </h2>
+                    
+                    <p class="text-center text-muted mb-4">
+                        Join Medhasya and connect with professionals
+                    </p>
+
+                    @if (!ModelState.IsValid && ModelState.Values.Any(m => m.Errors.Any()))
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <strong>Registration Failed!</strong>
+                            @foreach (var modelState in ModelState.Values)
+                            {
+                                @foreach (var error in modelState.Errors)
+                                {
+                                    <div>@error.ErrorMessage</div>
+                                }
+                            }
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    }
+
+                    <form method="post">
+                        <div class="mb-3">
+                            <label for="firstName" class="form-label">First Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="firstName" 
+                                   asp-for="FirstName" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="lastName" class="form-label">Last Name</label>
+                            <input type="text" class="form-control" id="lastName" 
+                                   asp-for="LastName">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email Address <span class="text-danger">*</span></label>
+                            <input type="email" class="form-control" id="email" 
+                                   asp-for="Email" required autocomplete="email">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Password <span class="text-danger">*</span></label>
+                            <input type="password" class="form-control" id="password" 
+                                   asp-for="Password" required autocomplete="new-password">
+                            <small class="text-muted d-block mt-1">
+                                Password is not currently validated. Any password will work for testing.
+                            </small>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 mb-3">
+                            <i class="bi bi-person-plus"></i> Create Account
+                        </button>
+                    </form>
+
+                    <hr>
+
+                    <p class="text-center text-muted">
+                        Already have an account? 
+                        <a href="/Account/Login" class="text-decoration-none">Sign in</a>
+                    </p>
+
+                    <p class="text-center text-muted small">
+                        <a href="/Account/Diagnose" class="text-decoration-none">
+                            <i class="bi bi-bug"></i> Troubleshoot Issues
+                        </a>
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-3 p-3 bg-light rounded text-muted small">
+                <p class="mb-2"><strong>?? Quick Test:</strong></p>
+                <p class="mb-0">
+                    First Name: <code>John</code><br>
+                    Last Name: <code>Doe</code><br>
+                    Email: <code>john@example.com</code><br>
+                    Password: <code>anypassword123</code>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>

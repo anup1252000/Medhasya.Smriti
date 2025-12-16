@@ -1,0 +1,233 @@
+DOCKER REDIS SETUP - QUICK START
+=================================
+
+## ? Prerequisites
+- Docker Desktop installed
+- Docker Desktop running
+- PowerShell or Command Prompt
+
+---
+
+## ?? STEP 1: Start Docker Containers
+
+Open PowerShell in the project root and run:
+
+```powershell
+# Navigate to project root
+cd C:\Users\Anika\source\repos\Medhasya.Smriti
+
+# Start Docker containers
+docker-compose up -d
+```
+
+**Wait for this message:**
+```
+Creating medhasya-postgres ... done
+Creating medhasya-redis ... done
+```
+
+---
+
+## ?? STEP 2: Verify Containers Are Running
+
+```powershell
+# Check all containers
+docker ps
+```
+
+You should see:
+```
+CONTAINER ID   IMAGE              PORTS                    NAMES
+...            postgres:16-alpine 0.0.0.0:5432->5432/tcp   medhasya-postgres
+...            redis:7-alpine     0.0.0.0:6379->6379/tcp   medhasya-redis
+```
+
+---
+
+## ? STEP 3: Test Redis Connection
+
+```powershell
+# Connect to Redis
+docker exec -it medhasya-redis redis-cli -a medhasya_redis_password_dev
+
+# Inside Redis CLI, run:
+> PING
+# Should respond: PONG
+
+# Exit Redis
+> EXIT
+```
+
+---
+
+## ? STEP 4: Test PostgreSQL Connection
+
+```powershell
+# Connect to PostgreSQL
+docker exec -it medhasya-postgres psql -U postgres -d MedhasyaSmritiDb
+
+# Inside PostgreSQL, run:
+postgres=# \dt
+# Should show tables (or empty if first run)
+
+# Exit PostgreSQL
+postgres=# \q
+```
+
+---
+
+## ?? STEP 5: Start Applications
+
+**Terminal 1: Start API**
+```powershell
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Api
+dotnet run
+```
+
+Wait for: `"Now listening on: https://localhost:5001"`
+
+**Terminal 2: Start Web**
+```powershell
+cd C:\Users\Anika\source\repos\Medhasya.Smriti\Medhasya.Smriti.Web
+dotnet run
+```
+
+Wait for: `"Now listening on: https://localhost:7188"`
+
+---
+
+## ?? STEP 6: Test Registration
+
+1. Open browser: `https://localhost:7188/Account/Register`
+
+2. Fill form:
+   ```
+   First Name: John
+   Last Name: Doe
+   Email: john@example.com
+   Password: test123
+   ```
+
+3. Click "Create Account"
+
+4. **Expected:** Redirect to Feed page ?
+
+---
+
+## ?? Configuration Details
+
+### Redis
+- **Container Name:** medhasya-redis
+- **Port:** 6379
+- **Password:** medhasya_redis_password_dev
+- **Max Memory:** 256MB
+- **Persistence:** Enabled (AOF)
+
+### PostgreSQL
+- **Container Name:** medhasya-postgres
+- **Port:** 5432
+- **Username:** postgres
+- **Password:** postgres
+- **Database:** MedhasyaSmritiDb
+
+---
+
+## ?? Common Commands
+
+```powershell
+# Start containers
+docker-compose up -d
+
+# Stop containers
+docker-compose down
+
+# View logs
+docker logs medhasya-redis
+docker logs medhasya-postgres
+
+# Restart containers
+docker-compose restart
+
+# Remove containers and volumes
+docker-compose down -v
+
+# View container stats
+docker stats medhasya-redis medhasya-postgres
+```
+
+---
+
+## ?? Troubleshooting
+
+### Issue: "Connection refused" on Redis
+**Solution:**
+1. Check: `docker ps`
+2. Redis should be running
+3. If not: `docker-compose up -d redis`
+4. Wait 10 seconds for startup
+5. Try again
+
+### Issue: "Redis AuthenticationFailure"
+**Solution:**
+1. Check password in appsettings.json
+2. Should be: `medhasya_redis_password_dev`
+3. Restart containers: `docker-compose restart`
+4. Restart applications
+
+### Issue: "PostgreSQL connection refused"
+**Solution:**
+1. Check: `docker ps`
+2. PostgreSQL should be running
+3. If not: `docker-compose up -d postgres`
+4. Wait 30 seconds for startup
+5. Try again
+
+### Issue: "Port 6379 already in use"
+**Solution:**
+```powershell
+# Find what's using port 6379
+netstat -ano | findstr :6379
+
+# Kill the process
+taskkill /PID <ProcessID> /F
+
+# Or change port in docker-compose.yml
+# Change: "6379:6379" to "6380:6379"
+```
+
+---
+
+## ? Verification Checklist
+
+- [ ] Docker Desktop is running
+- [ ] `docker ps` shows both containers
+- [ ] Redis responds to PING
+- [ ] PostgreSQL allows connection
+- [ ] API starts without Redis errors
+- [ ] Web starts without Redis errors
+- [ ] Registration page loads
+- [ ] Can register new user
+- [ ] Redirects to Feed page
+
+---
+
+## ?? Quick Command (Copy-Paste)
+
+```powershell
+# Start all containers
+docker-compose up -d
+
+# Wait 10 seconds
+Start-Sleep -Seconds 10
+
+# Check status
+docker ps
+
+# View logs
+docker logs medhasya-redis
+docker logs medhasya-postgres
+```
+
+---
+
+Done! Your Redis and PostgreSQL are now running in Docker Desktop!

@@ -1,0 +1,309 @@
+HOW TO CHECK LOGS FOR REGISTRATION ERRORS
+==========================================
+
+## ?? WHERE ARE THE LOGS?
+
+### 1. WEB APP CONSOLE (Terminal where you ran "dotnet run")
+
+```bash
+cd Medhasya.Smriti.Web
+dotnet run
+```
+
+**Console output shows:**
+- INFO: Page requests
+- WARN: Warnings
+- ERROR: Application errors ? LOOK HERE
+
+Example error log:
+```
+fail: Microsoft.AspNetCore.Mvc.RazorPages.PageModel[0]
+      An unhandled exception has occurred during request execution
+System.Net.Http.HttpRequestException: Connection refused
+  at System.Net.Http.HttpClient.SendAsync(...)
+```
+
+---
+
+### 2. API CONSOLE (Terminal where you ran API dotnet run)
+
+```bash
+cd Medhasya.Smriti.Api
+dotnet run
+```
+
+**Watch for messages when you register:**
+
+? Good sign:
+```
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      Received register request for: test@example.com
+```
+
+? Bad sign:
+```
+error: Microsoft.EntityFrameworkCore.Database[0]
+      An error occurred while updating entries
+```
+
+---
+
+## ?? HOW TO READ CONSOLE LOGS
+
+### Format Explained:
+
+```
+[LEVEL]: [Controller/Service][ID]
+         Message
+
+Examples:
+info:    ? Information level - normal operation
+warn:    ? Warning - something unexpected
+error:   ? Error - operation failed
+```
+
+---
+
+## ?? WHAT TO LOOK FOR
+
+### STEP 1: Scan Web Console
+
+After you click "Create Account", immediately check the Web console:
+
+```
+Look for:
+1. "Attempting registration for: <email>" ? Good start
+2. "Sending register request to: https://localhost:5001/api/auth/register" ? Request sent
+3. "Cannot connect to the server" ? API not running!
+4. "Registration successful" ? Success!
+5. "Registration failed. Status: 5xx" ? API error
+```
+
+### STEP 2: Check API Console
+
+At the same time, watch the API console:
+
+```
+Look for:
+1. POST /api/auth/register ? Request received
+2. Processing request ? Working on it
+3. User created successfully ? Created user
+4. Token generated ? All good
+5. 200 OK ? Success
+6. 400 Bad Request ? Input error
+7. 500 Internal Server Error ? API crashed
+```
+
+### STEP 3: Match Web Error to API Error
+
+**If Web says:** "Cannot connect to the server"
+**Then API console:** Should have NO new messages
+
+**Solution:** Start API:
+```bash
+cd Medhasya.Smriti.Api && dotnet run
+```
+
+---
+
+## ?? COMMON ERROR PATTERNS IN LOGS
+
+### PATTERN 1: Connection Refused
+
+```
+Web Console:
+fail: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      HTTP request error during registration
+System.Net.Http.HttpRequestException: A connection attempt failed 
+  because the connected party did not properly respond
+
+Cause: API is not running
+Solution: Start API
+```
+
+---
+
+### PATTERN 2: Database Error
+
+```
+API Console:
+error: Microsoft.EntityFrameworkCore.Database[20000]
+      An exception occurred in the database while saving changes
+Npgsql.PostgresException: FATAL: database "MedhasyaSmritiDb" does not exist
+
+Cause: PostgreSQL not running or database doesn't exist
+Solution: 
+  1. Start PostgreSQL
+  2. Create database: CREATE DATABASE MedhasyaSmritiDb;
+```
+
+---
+
+### PATTERN 3: JSON Parse Error
+
+```
+Web Console:
+fail: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      Error parsing registration response
+System.Text.Json.JsonException: The JSON value could not be converted
+  at System.Text.Json.Serialization.Converters.ObjectConverter.OnTryRead
+
+Cause: API returned unexpected JSON format
+Solution: Check API AuthController.cs response format
+```
+
+---
+
+### PATTERN 4: Validation Error
+
+```
+API Console:
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      Email validation failed
+
+Cause: Invalid email format or already exists
+Solution: Use different email or check database
+```
+
+---
+
+## ? SUCCESSFUL REGISTRATION LOGS
+
+### What Success Looks Like:
+
+**Web Console:**
+```
+info: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      Attempting registration for: john@example.com at API: https://localhost:5001
+info: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      Sending register request to: https://localhost:5001/api/auth/register
+info: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      Registration successful. Response: {"token":"eyJ0eXAiOiJKV1QiLC..."}
+info: Medhasya.Smriti.Web.Pages.Account.RegisterModel[0]
+      Session set for user: john@example.com
+```
+
+**API Console:**
+```
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      Received register request for: john@example.com
+info: Medhasya.Smriti.Application.Users.Commands.CreateUserCommandHandler[0]
+      Creating new user: john@example.com
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      User created successfully. Generating token...
+info: Medhasya.Smriti.Api.Controllers.AuthController[0]
+      Registration successful. Returning token.
+```
+
+**Then:** Redirect to /Feed/Index ?
+
+---
+
+## ??? HOW TO ENABLE MORE LOGGING
+
+### Edit appsettings.json
+
+File: `Medhasya.Smriti.Web/appsettings.json`
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Debug",  ? Changed from "Information"
+      "Microsoft.AspNetCore": "Debug"  ? More verbose
+    }
+  }
+}
+```
+
+**Restart Web:**
+```bash
+# Stop app (Ctrl+C)
+# Start app
+dotnet run
+```
+
+Now you'll see MORE detailed logs!
+
+---
+
+## ?? LOG CHECKLIST
+
+When troubleshooting registration:
+
+- [ ] Web console shows: "Attempting registration for:"
+- [ ] Web console shows: "Sending register request to:"
+- [ ] API console shows: "POST /api/auth/register"
+- [ ] API console shows: "User created successfully" OR error
+- [ ] Web console shows: "Registration successful" OR error
+- [ ] Check for specific error message in either console
+
+---
+
+## ?? PRO TIPS
+
+### Tip 1: Separate Windows
+
+Open 3 browser windows:
+1. Register page
+2. Diagnose page  
+3. Keep one for any other use
+
+Then registration ? Check Diagnose page
+
+### Tip 2: Keep Terminal Focused
+
+Resize terminal to see logs clearly:
+```
+???????????????????????
+?  VS Code Editor     ?
+???????????????????????
+? Terminal ? Browser  ?
+???????????????????????
+```
+
+### Tip 3: Copy-Paste Errors
+
+When you see an error:
+1. Select full error message
+2. Copy it
+3. Search for it online
+4. Or paste it here for help
+
+### Tip 4: Timestamp Correlation
+
+Logs have timestamps:
+```
+[11:32:45] Web: "Attempting registration"
+[11:32:45] API: "POST /api/auth/register"
+? Same timestamp = Matched request/response
+```
+
+---
+
+## ?? READY TO DEBUG?
+
+### Quick Start:
+
+```bash
+# Terminal 1: Start API
+cd Medhasya.Smriti.Api
+dotnet run
+
+# Terminal 2: Start Web  
+cd Medhasya.Smriti.Web
+dotnet run
+
+# Browser: Go to Register
+https://localhost:7188/Account/Register
+
+# Try Registration: Fill form and submit
+
+# Watch: Both terminal consoles
+# Look for: Error messages
+# Copy: Exact error text
+```
+
+That's it! Now you know exactly what's failing and why.
+
+Good luck! ??

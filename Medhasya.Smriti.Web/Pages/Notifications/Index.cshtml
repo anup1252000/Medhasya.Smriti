@@ -1,0 +1,190 @@
+@page "/Notifications"
+@model NotificationsIndexModel
+@{
+    ViewData["Title"] = "Notifications";
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+<!-- Notification Actions -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="mb-0">
+      <i class="bi bi-bell-fill"></i> Notifications
+ </h4>
+   <button class="btn btn-sm btn-outline-primary" onclick="markAllAsRead()">
+   Mark all as read
+       </button>
+  </div>
+
+ <!-- Filters -->
+ <div class="btn-group mb-4" role="group">
+  <input type="radio" class="btn-check" name="filter" id="all" value="all" checked onchange="filterNotifications(this.value)">
+      <label class="btn btn-outline-primary" for="all">All</label>
+
+        <input type="radio" class="btn-check" name="filter" id="unread" value="unread" onchange="filterNotifications(this.value)">
+      <label class="btn btn-outline-primary" for="unread">Unread</label>
+
+  <input type="radio" class="btn-check" name="filter" id="likes" value="like" onchange="filterNotifications(this.value)">
+   <label class="btn btn-outline-primary" for="likes">Likes</label>
+
+      <input type="radio" class="btn-check" name="filter" id="comments" value="comment" onchange="filterNotifications(this.value)">
+      <label class="btn btn-outline-primary" for="comments">Comments</label>
+
+  <input type="radio" class="btn-check" name="filter" id="connections" value="connection" onchange="filterNotifications(this.value)">
+       <label class="btn btn-outline-primary" for="connections">Connections</label>
+ </div>
+
+   <!-- Notifications List -->
+    @if (Model.Notifications?.Any() == true)
+   {
+   @foreach (var notification in Model.Notifications)
+       {
+ <div class="card mb-3 fade-in notification-item @(!notification.IsRead ? "unread" : "")" data-type="@notification.Type.ToLower()">
+       <div class="card-body">
+           <div class="d-flex align-items-start justify-content-between">
+              <div class="d-flex gap-3 flex-grow-1">
+     <div class="post-avatar" style="width: 50px; height: 50px;">
+       @notification.SenderUser.FirstName[0]
+        </div>
+      <div class="flex-grow-1">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+  <div>
+    <h6 class="mb-1">
+        @notification.Title
+              @if (!notification.IsRead)
+{
+               <span class="badge badge-primary">New</span>
+              }
+  </h6>
+      <p class="text-muted small mb-2">@notification.Message</p>
+    <small class="text-muted">@notification.CreatedAt.ToString("MMM d, yyyy h:mm tt")</small>
+     </div>
+    </div>
+              </div>
+               </div>
+
+         <div class="btn-group btn-group-sm" role="group">
+         @if (!notification.IsRead)
+     {
+    <button class="btn btn-outline-primary" onclick="markAsRead('@notification.Id')">
+             <i class="bi bi-check"></i> Mark Read
+     </button>
+          }
+         <button class="btn btn-outline-danger" onclick="deleteNotification('@notification.Id')">
+          <i class="bi bi-trash"></i>
+    </button>
+           </div>
+             </div>
+   </div>
+       </div>
+  }
+   }
+ else
+        {
+      <div class="alert alert-info">
+        <i class="bi bi-info-circle"></i> You're all caught up! No notifications.
+        </div>
+     }
+
+  <!-- Pagination -->
+     @if (Model.TotalPages > 1)
+   {
+     <nav aria-label="Page navigation" class="mt-4">
+      <ul class="pagination justify-content-center">
+    @if (Model.CurrentPage > 1)
+        {
+      <li class="page-item">
+   <a class="page-link" href="?page=@(Model.CurrentPage - 1)">Previous</a>
+     </li>
+        }
+
+       @for (int i = 1; i <= Model.TotalPages; i++)
+     {
+        <li class="page-item @(i == Model.CurrentPage ? "active" : "")">
+          <a class="page-link" href="?page=@i">@i</a>
+         </li>
+    }
+
+  @if (Model.CurrentPage < Model.TotalPages)
+        {
+     <li class="page-item">
+    <a class="page-link" href="?page=@(Model.CurrentPage + 1)">Next</a>
+      </li>
+        }
+ </ul>
+         </nav>
+    }
+        </div>
+    </div>
+</div>
+
+<style>
+  .notification-item {
+  border-left: 4px solid transparent;
+        transition: all 0.3s ease;
+    }
+
+  .notification-item.unread {
+      background: rgba(102, 126, 234, 0.05);
+   border-left-color: #667eea;
+}
+
+    .notification-item.unread:hover {
+  background: rgba(102, 126, 234, 0.1);
+    }
+</style>
+
+@section Scripts {
+ <script>
+        function markAsRead(notificationId) {
+            fetch(`/api/notifications/${notificationId}/mark-as-read`, {
+        method: 'POST',
+       headers: { 'Content-Type': 'application/json' }
+       })
+         .then(response => {
+       if (response.ok) {
+    location.reload();
+         }
+        })
+     .catch(error => console.error('Error:', error));
+        }
+
+function markAllAsRead() {
+           fetch('/api/notifications/mark-all-as-read', {
+      method: 'POST',
+       headers: { 'Content-Type': 'application/json' }
+         })
+    .then(response => {
+          if (response.ok) {
+      location.reload();
+       }
+      })
+   .catch(error => console.error('Error:', error));
+     }
+
+   function deleteNotification(notificationId) {
+             fetch(`/api/notifications/${notificationId}`, {
+method: 'DELETE',
+   headers: { 'Content-Type': 'application/json' }
+          })
+        .then(response => {
+        if (response.ok) {
+         location.reload();
+            }
+         })
+ .catch(error => console.error('Error:', error));
+        }
+
+    function filterNotifications(type) {
+ const items = document.querySelectorAll('.notification-item');
+      items.forEach(item => {
+     if (type === 'all' || item.dataset.type === type || (type === 'unread' && item.classList.contains('unread'))) {
+      item.style.display = '';
+       } else {
+      item.style.display = 'none';
+      }
+    });
+    }
+    </script>
+}

@@ -1,0 +1,63 @@
+@baseUrl = http://localhost:5000
+
+### Create User
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+
+{
+    "email": "john.doe@example.com",
+    "firstName": "John",
+    "lastName": "Doe",
+    "headline": "Software Engineer",
+    "about": "Passionate about technology",
+    "location": "New York, USA"
+}
+
+### Get User by Id
+GET {{baseUrl}}/api/users/{{userId}}
+Accept: application/json
+
+### Update User
+PUT {{baseUrl}}/api/users/{{userId}}
+Content-Type: application/json
+
+{
+    "id": "{{userId}}",
+    "email": "john.updated@example.com",
+    "firstName": "John",
+    "lastName": "Updated",
+    "headline": "Senior Software Engineer",
+    "about": "Updated about section",
+    "location": "San Francisco, USA"
+}
+
+### Sample cURL commands
+
+# Create User
+curl -X POST "http://localhost:5000/api/users" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "john.doe@example.com",
+    "firstName": "John",
+    "lastName": "Doe",
+    "headline": "Software Engineer",
+    "about": "Passionate about technology",
+    "location": "New York, USA"
+  }'
+
+# Get User
+curl -X GET "http://localhost:5000/api/users/{userId}" \
+  -H "Accept: application/json"
+
+# Update User
+curl -X PUT "http://localhost:5000/api/users/{userId}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id": "{userId}",
+    "email": "john.updated@example.com",
+    "firstName": "John",
+    "lastName": "Updated",
+    "headline": "Senior Software Engineer",
+    "about": "Updated about section",
+    "location": "San Francisco, USA"
+  }'

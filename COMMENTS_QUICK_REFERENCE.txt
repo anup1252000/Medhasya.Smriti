@@ -1,0 +1,98 @@
+## ?? COMMENTS FUNCTIONALITY - QUICK REFERENCE
+
+**Status**: ? Complete | **Auth**: ? None | **Build**: ? Ready
+
+---
+
+## ? QUICK START
+
+### Create Comment (No Auth)
+```bash
+POST /api/comments/post/{postId}
+Content-Type: application/json
+
+{
+  "content": "Great post!"
+}
+```
+
+### Get Comments for Post
+```bash
+GET /api/comments/post/{postId}?page=1&pageSize=10
+```
+
+### Get Single Comment
+```bash
+GET /api/comments/{commentId}
+```
+
+### Update Your Comment
+```bash
+PUT /api/comments/{commentId}
+Content-Type: application/json
+
+{
+  "content": "Updated text"
+}
+```
+
+### Delete Your Comment
+```bash
+DELETE /api/comments/{commentId}
+```
+
+---
+
+## ?? FILES CREATED
+
+**Application Layer** (11 files)
+- CommentDto.cs
+- CreateCommentCommand.cs + Handler
+- UpdateCommentCommand.cs + Handler
+- DeleteCommentCommand.cs + Handler
+- GetPostCommentsQuery.cs + Handler
+- GetCommentByIdQuery.cs + Handler
+- ICommentRepository.cs
+
+**Infrastructure** (1 file updated)
+- CommentRepository.cs (now with caching)
+
+**API Layer** (1 file)
+- CommentsController.cs
+
+---
+
+## ? FEATURES
+
+? No Azure B2C required
+? Ownership-based access control
+? Pagination support (1-100 items)
+? MessagePack + JSON support
+? Memory caching (5 min)
+? Content validation (1-1000 chars)
+? CQRS pattern
+? Repository pattern
+
+---
+
+## ?? TEST ENDPOINTS
+
+**Create**: `POST /api/comments/post/{postId}` with `{"content": "test"}`
+**Get**: `GET /api/comments/{id}`
+**List**: `GET /api/comments/post/{postId}`
+**Update**: `PUT /api/comments/{id}` with `{"content": "updated"}`
+**Delete**: `DELETE /api/comments/{id}`
+
+---
+
+## ? DEPLOYMENT
+
+1. Restart Visual Studio
+2. dotnet clean && dotnet build
+3. dotnet run
+4. Test in Swagger: https://localhost:7105/swagger
+
+---
+
+**Everything is ready to go!** ??
+
